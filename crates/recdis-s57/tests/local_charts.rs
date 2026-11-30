@@ -15,6 +15,11 @@ fn s57_files(dir: &Path, out: &mut Vec<PathBuf>) {
         if p.is_dir() {
             s57_files(&p, out);
         } else if p
+            .file_stem()
+            .is_some_and(|s| s.eq_ignore_ascii_case("CATALOG"))
+        {
+            // CATALOG.031 is the exchange set catalogue, read by the chart store.
+        } else if p
             .extension()
             .and_then(|x| x.to_str())
             .is_some_and(|x| x.len() == 3 && x.bytes().all(|b| b.is_ascii_digit()))
@@ -41,6 +46,10 @@ fn req_chart_001_every_local_chart_reads() {
             Err(e) => failures.push(format!("{}: {e}", f.display())),
         }
     }
-    eprintln!("read {} local S-57 files", files.len());
+    eprintln!(
+        "read {} local S-57 files, {} failed",
+        files.len(),
+        failures.len()
+    );
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

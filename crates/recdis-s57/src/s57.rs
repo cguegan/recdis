@@ -254,8 +254,11 @@ pub struct CellFile {
     pub dataset: DatasetInfo,
     /// Feature records in file order.
     pub features: Vec<FeatureRecord>,
-    /// Vector records by name.
+    /// Vector records by name (base cells: every vector of the cell).
     pub vectors: BTreeMap<VectorKey, VectorRecord>,
+    /// Vector update records in file order (update files only). An update
+    /// may name the same vector more than once, so they are kept as a list.
+    pub vector_updates: Vec<VectorRecord>,
 }
 
 impl CellFile {
@@ -597,8 +600,10 @@ pub fn read_cell(bytes: &[u8]) -> Result<CellFile, S57Error> {
             cell.features.push(read_feature(&rec, frid)?);
         } else if let Some(vrid) = rec.field("VRID") {
             let v = read_vector(&rec, vrid)?;
-            if cell.vectors.insert(v.key, v.clone()).is_some() {
-                return Err(S57Error::DuplicateVector(v.key));
+            if cell.dataset.update > 0 {
+                cell.vector_updates.push(v);
+            } else if let Some(old) = cell.vectors.insert(v.key, v) {
+                return Err(S57Error::DuplicateVector(old.key));
             }
         }
         // Other records (for example catalogue CATD) are not part of a cell.
