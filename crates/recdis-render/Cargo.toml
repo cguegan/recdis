@@ -1,0 +1,19 @@
+[package]
+name = "recdis-render"
+description = "wgpu renderer for the S-52 display list."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[package.metadata.recdis]
+# Architecture layer: a crate may depend only on crates in the same or a lower layer.
+layer = 3
+
+[dependencies]
+recdis-portrayal = { path = "../recdis-portrayal" }
+
+[lints]
+workspace = true

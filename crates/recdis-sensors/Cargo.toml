@@ -1,0 +1,19 @@
+[package]
+name = "recdis-sensors"
+description = "Sensor input: IEC 61162 (NMEA 0183, -450) and Signal K, integrity checks and voyage log."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[package.metadata.recdis]
+# Architecture layer: a crate may depend only on crates in the same or a lower layer.
+layer = 1
+
+[dependencies]
+recdis-model = { path = "../recdis-model" }
+
+[lints]
+workspace = true

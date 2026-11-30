@@ -1,0 +1,8 @@
+/target
+/fuzz/target
+/fuzz/corpus
+/fuzz/artifacts
+/testdata/enc/
+/testdata/s64/
+/testdata/preslib/
+.DS_Store

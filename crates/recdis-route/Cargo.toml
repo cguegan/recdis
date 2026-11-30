@@ -1,0 +1,20 @@
+[package]
+name = "recdis-route"
+description = "Route planning: waypoints, legs, RTZ exchange and route check."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[package.metadata.recdis]
+# Architecture layer: a crate may depend only on crates in the same or a lower layer.
+layer = 2
+
+[dependencies]
+recdis-model = { path = "../recdis-model" }
+recdis-chart = { path = "../recdis-chart" }
+
+[lints]
+workspace = true

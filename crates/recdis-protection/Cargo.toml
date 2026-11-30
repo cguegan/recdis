@@ -1,0 +1,16 @@
+[package]
+name = "recdis-protection"
+description = "Open interface for chart data protection (S-63, S-100 Part 15) and the default unencrypted-only provider."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[package.metadata.recdis]
+# Architecture layer: a crate may depend only on crates in the same or a lower layer.
+layer = 0
+
+[lints]
+workspace = true

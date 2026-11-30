@@ -1,0 +1,16 @@
+[package]
+name = "recdis-alerts"
+description = "Alert manager modelled on IEC 62923 (BAM)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[package.metadata.recdis]
+# Architecture layer: a crate may depend only on crates in the same or a lower layer.
+layer = 2
+
+[lints]
+workspace = true

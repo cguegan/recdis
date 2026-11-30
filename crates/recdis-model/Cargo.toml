@@ -1,0 +1,16 @@
+[package]
+name = "recdis-model"
+description = "Product-neutral feature model (S-100 GFM style), WGS 84 positions and Mercator projection."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[package.metadata.recdis]
+# Architecture layer: a crate may depend only on crates in the same or a lower layer.
+layer = 0
+
+[lints]
+workspace = true

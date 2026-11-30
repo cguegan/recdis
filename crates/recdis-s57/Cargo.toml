@@ -1,0 +1,19 @@
+[package]
+name = "recdis-s57"
+description = "ISO 8211 and S-57 ENC reader: records, updates and topology into the feature model."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[package.metadata.recdis]
+# Architecture layer: a crate may depend only on crates in the same or a lower layer.
+layer = 0
+
+[dependencies]
+recdis-model = { path = "../recdis-model" }
+
+[lints]
+workspace = true

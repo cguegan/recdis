@@ -1,0 +1,16 @@
+[package]
+name = "recdis-ui-spec"
+description = "IEC 62288 display constants and checks shared by any UI toolkit."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[package.metadata.recdis]
+# Architecture layer: a crate may depend only on crates in the same or a lower layer.
+layer = 3
+
+[lints]
+workspace = true

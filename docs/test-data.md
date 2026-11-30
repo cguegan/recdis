@@ -1,0 +1,16 @@
+# Test data
+
+Chart data is never committed to this repository. Each developer downloads it
+into `testdata/`, which is ignored by git.
+
+| Data | Use | Where to get it | Local folder |
+| --- | --- | --- | --- |
+| NOAA ENCs (S-57, unencrypted, free) | Reader and renderer development, regression tests | NOAA Office of Coast Survey ENC downloads | `testdata/enc/` |
+| IHO S-64 test datasets | Display and ECDIS behaviour tests (Phase 2 gate) | IHO website, S-64 publication page | `testdata/s64/` |
+| IHO S-52 Presentation Library 4.0 | Look-up tables, symbols, colour tables | IHO website, S-52 publication page | `testdata/preslib/` |
+| S-57 Object Catalogue | Object class and attribute mapping | IHO S-57 Appendix A (also in GDAL's `s57*.csv` files) | `crates/recdis-s57/catalogue/` (Phase 1, licence to check) |
+| Recorded passages | Sensor replay tests | Recorded with `recdis-sim` or on board | `testdata/voyages/` |
+
+Before any of this data is redistributed (for example in CI caches or release
+packages), check the publisher's licence terms. Open item for Phase 0: confirm
+the current editions and terms of S-64 and the Presentation Library.

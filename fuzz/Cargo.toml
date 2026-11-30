@@ -1,0 +1,23 @@
+[package]
+name = "recdis-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+recdis-s57 = { path = "../crates/recdis-s57" }
+
+# Keep the fuzz crate out of the main workspace.
+[workspace]
+
+[[bin]]
+name = "iso8211_header"
+path = "fuzz_targets/iso8211_header.rs"
+test = false
+doc = false
+bench = false

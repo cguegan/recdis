@@ -1,0 +1,26 @@
+[package]
+name = "recdis-app"
+description = "Recdis desktop application (macOS, Linux, Windows)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[package.metadata.recdis]
+# Architecture layer: a crate may depend only on crates in the same or a lower layer.
+layer = 4
+
+[dependencies]
+recdis-render = { path = "../recdis-render" }
+recdis-ui-spec = { path = "../recdis-ui-spec" }
+recdis-monitor = { path = "../recdis-monitor" }
+recdis-route = { path = "../recdis-route" }
+recdis-sensors = { path = "../recdis-sensors" }
+recdis-chart = { path = "../recdis-chart" }
+recdis-alerts = { path = "../recdis-alerts" }
+recdis-portrayal = { path = "../recdis-portrayal" }
+
+[lints]
+workspace = true

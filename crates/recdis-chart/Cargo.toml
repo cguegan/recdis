@@ -1,0 +1,21 @@
+[package]
+name = "recdis-chart"
+description = "Chart store: exchange set import, SENC cache, spatial index and cell selection."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[package.metadata.recdis]
+# Architecture layer: a crate may depend only on crates in the same or a lower layer.
+layer = 1
+
+[dependencies]
+recdis-model = { path = "../recdis-model" }
+recdis-s57 = { path = "../recdis-s57" }
+recdis-protection = { path = "../recdis-protection" }
+
+[lints]
+workspace = true
