@@ -34,5 +34,5 @@ Status: `planned`, `in progress`, `implemented`, `verified` (a test proves it).
 | REQ-UI-001 | Display layout, sizes and colours per bridge display rules | IEC 62288 | to map | 5 | planned |
 | REQ-SEC-001 | No `unsafe` code outside reviewed wrappers | IEC 63154 | to map | 0 | implemented |
 | REQ-SEC-002 | Fuzz every parser of outside input | IEC 63154 | to map | 0 | in progress |
-| REQ-SEC-003 | Dependency licence and advisory checks on every change | IEC 63154 | to map | 0 | in progress |
-| REQ-PLAT-001 | Build and test on macOS, Linux and Windows | Project decision (ADR 0007) | n/a | 0 | in progress |
+| REQ-SEC-003 | Dependency licence and advisory checks on every change | IEC 63154 | to map | 0 | implemented |
+| REQ-PLAT-001 | Build and test on macOS, Linux and Windows | Project decision (ADR 0007) | n/a | 0 | implemented |
