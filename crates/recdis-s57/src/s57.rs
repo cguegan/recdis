@@ -173,6 +173,22 @@ pub struct FeatureRecord {
     pub spatial: Vec<SpatialPointer>,
     /// Pointers to other features (FFPT).
     pub related: Vec<FeaturePointer>,
+    /// Update control for `spatial` (FSPC), in update files only.
+    pub spatial_control: Option<UpdateControl>,
+    /// Update control for `related` (FFPC), in update files only.
+    pub related_control: Option<UpdateControl>,
+}
+
+/// Where an update changes a list of pointers or coordinates (FSPC, FFPC,
+/// VRPC, SGCC): what to do, from which position, and how many entries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UpdateControl {
+    /// Insert, delete or modify.
+    pub instruction: UpdateInstruction,
+    /// Position of the first entry, counted from 1.
+    pub index: usize,
+    /// Number of entries.
+    pub count: usize,
 }
 
 /// Pointer from a vector record to another vector record (VRPT).
@@ -207,6 +223,10 @@ pub struct VectorRecord {
     pub coords_2d: Vec<(i32, i32)>,
     /// 3-D coordinates as (YCOO, XCOO, VE3D), divided by COMF and SOMF.
     pub coords_3d: Vec<(i32, i32, i32)>,
+    /// Update control for `pointers` (VRPC), in update files only.
+    pub pointer_control: Option<UpdateControl>,
+    /// Update control for the coordinates (SGCC), in update files only.
+    pub coord_control: Option<UpdateControl>,
 }
 
 /// Dataset identification and parameters (DSID, DSSI, DSPM).
@@ -521,7 +541,25 @@ fn read_feature(rec: &Record, frid: &Field) -> Result<FeatureRecord, S57Error> {
         national_attributes: attributes(rec.field("NATF"), "NATF")?,
         spatial,
         related,
+        spatial_control: control(rec, "FSPC", ["FSUI", "FSIX", "NSPT"])?,
+        related_control: control(rec, "FFPC", ["FFUI", "FFIX", "NFPT"])?,
     })
+}
+
+fn control(
+    rec: &Record,
+    tag: &'static str,
+    labels: [&'static str; 3],
+) -> Result<Option<UpdateControl>, S57Error> {
+    let Some(f) = rec.field(tag) else {
+        return Ok(None);
+    };
+    let [ui, ix, n] = labels;
+    Ok(Some(UpdateControl {
+        instruction: UpdateInstruction::from(uint::<u8>(f, tag, ui)?),
+        index: uint(f, tag, ix)?,
+        count: uint(f, tag, n)?,
+    }))
 }
 
 fn coord(v: i64, tag: &'static str, label: &'static str) -> Result<i32, S57Error> {
@@ -572,6 +610,8 @@ fn read_vector(rec: &Record, vrid: &Field) -> Result<VectorRecord, S57Error> {
         pointers,
         coords_2d,
         coords_3d,
+        pointer_control: control(rec, "VRPC", ["VPUI", "VPIX", "NVPT"])?,
+        coord_control: control(rec, "SGCC", ["CCUI", "CCIX", "CCNC"])?,
     })
 }
 

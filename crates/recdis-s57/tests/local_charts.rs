@@ -1,54 +1,75 @@
-//! Reads every S-57 file found under `testdata/enc/` at the repository root.
+//! Reads every S-57 cell found under `testdata/enc/` at the repository root,
+//! applying its update files in sequence.
 //!
 //! Chart data is not committed (see docs/test-data.md), so this test does
 //! nothing on a clean checkout and in CI. On a developer machine with NOAA
-//! ENCs downloaded, it checks that every base cell and update file reads.
+//! ENCs downloaded, it checks that every base cell reads and that all of its
+//! updates apply.
 
 use std::path::{Path, PathBuf};
 
-fn s57_files(dir: &Path, out: &mut Vec<PathBuf>) {
+use recdis_s57::{s57, update};
+
+fn base_cells(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
     for e in entries.flatten() {
         let p = e.path();
         if p.is_dir() {
-            s57_files(&p, out);
-        } else if p
-            .file_stem()
-            .is_some_and(|s| s.eq_ignore_ascii_case("CATALOG"))
-        {
-            // CATALOG.031 is the exchange set catalogue, read by the chart store.
-        } else if p
-            .extension()
-            .and_then(|x| x.to_str())
-            .is_some_and(|x| x.len() == 3 && x.bytes().all(|b| b.is_ascii_digit()))
-        {
+            base_cells(&p, out);
+        } else if p.extension().and_then(|x| x.to_str()) == Some("000") {
             out.push(p);
         }
     }
 }
 
+enum Outcome {
+    Updated(usize),
+    Cancelled,
+}
+
+/// Base cell plus every update file next to it, applied in order.
+fn load(base: &Path) -> Result<Outcome, String> {
+    let read = |p: &Path| -> Result<s57::CellFile, String> {
+        let bytes = std::fs::read(p).map_err(|e| e.to_string())?;
+        s57::read_cell(&bytes).map_err(|e| e.to_string())
+    };
+    let mut cell = read(base)?;
+    let mut n = 0;
+    for i in 1..1000 {
+        let p = base.with_extension(format!("{i:03}"));
+        if !p.exists() {
+            break;
+        }
+        let u = read(&p)?;
+        match update::apply(&mut cell, &u) {
+            Ok(()) => n += 1,
+            Err(update::UpdateError::CellCancelled) => return Ok(Outcome::Cancelled),
+            Err(e) => return Err(format!("{}: {e}", p.display())),
+        }
+    }
+    Ok(Outcome::Updated(n))
+}
+
 #[test]
-fn req_chart_001_every_local_chart_reads() {
+fn req_chart_002_every_local_chart_reads_and_updates() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/enc");
-    let mut files = Vec::new();
-    s57_files(&root, &mut files);
-    files.sort();
+    let mut cells = Vec::new();
+    base_cells(&root, &mut cells);
+    cells.sort();
     let mut failures = Vec::new();
-    for f in &files {
-        match std::fs::read(f) {
-            Ok(bytes) => {
-                if let Err(e) = recdis_s57::s57::read_cell(&bytes) {
-                    failures.push(format!("{}: {e}", f.display()));
-                }
-            }
-            Err(e) => failures.push(format!("{}: {e}", f.display())),
+    let (mut updates, mut cancelled) = (0, 0);
+    for c in &cells {
+        match load(c) {
+            Ok(Outcome::Updated(n)) => updates += n,
+            Ok(Outcome::Cancelled) => cancelled += 1,
+            Err(e) => failures.push(format!("{}: {e}", c.display())),
         }
     }
     eprintln!(
-        "read {} local S-57 files, {} failed",
-        files.len(),
+        "read {} local cells, applied {updates} updates, {cancelled} cells cancelled, {} failed",
+        cells.len(),
         failures.len()
     );
     assert!(failures.is_empty(), "{}", failures.join("\n"));

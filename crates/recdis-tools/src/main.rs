@@ -1,41 +1,90 @@
 //! Recdis command-line tools.
 //!
-//! `recdis-tools s57-info <file>` prints a summary of an S-57 cell file.
+//! `recdis-tools s57-info [--updates] [--records] <file>` prints a summary of
+//! an S-57 cell file. `--updates` applies the update files found next to a
+//! base cell first; `--records` lists every feature as `CLASS RCID RVER`.
 
 use std::collections::BTreeMap;
 use std::process::ExitCode;
 
 use recdis_s57::catalogue::Catalogue;
 use recdis_s57::s57::{self, UpdateInstruction, VectorKind};
+use recdis_s57::update;
 
 fn usage() -> ExitCode {
-    eprintln!("usage: recdis-tools s57-info <file.000>");
+    eprintln!("usage: recdis-tools s57-info [--updates] [--records] <file.000>");
     ExitCode::from(2)
 }
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    match args.as_slice() {
-        [cmd, path] if cmd == "s57-info" => s57_info(path),
-        _ => usage(),
+    let Some((cmd, rest)) = args.split_first() else {
+        return usage();
+    };
+    if cmd != "s57-info" {
+        return usage();
+    }
+    let mut updates = false;
+    let mut records = false;
+    let mut path = None;
+    for a in rest {
+        match a.as_str() {
+            "--updates" => updates = true,
+            "--records" => records = true,
+            p if path.is_none() && !p.starts_with("--") => path = Some(p),
+            _ => return usage(),
+        }
+    }
+    match path {
+        Some(p) => s57_info(p, updates, records),
+        None => usage(),
     }
 }
 
-fn s57_info(path: &str) -> ExitCode {
-    let bytes = match std::fs::read(path) {
-        Ok(b) => b,
-        Err(e) => {
-            eprintln!("{path}: {e}");
-            return ExitCode::FAILURE;
+fn read(path: &std::path::Path) -> Result<s57::CellFile, String> {
+    let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    s57::read_cell(&bytes).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Reads a base cell and applies the update files next to it, in order.
+fn read_with_updates(path: &std::path::Path) -> Result<s57::CellFile, String> {
+    let mut cell = read(path)?;
+    for i in 1..1000 {
+        let p = path.with_extension(format!("{i:03}"));
+        if !p.exists() {
+            break;
         }
+        let u = read(&p)?;
+        update::apply(&mut cell, &u).map_err(|e| format!("{}: {e}", p.display()))?;
+    }
+    Ok(cell)
+}
+
+fn s57_info(path: &str, updates: bool, records: bool) -> ExitCode {
+    let path = std::path::Path::new(path);
+    let result = if updates {
+        read_with_updates(path)
+    } else {
+        read(path)
     };
-    let cell = match s57::read_cell(&bytes) {
+    let cell = match result {
         Ok(c) => c,
         Err(e) => {
-            eprintln!("{path}: {e}");
+            eprintln!("{e}");
             return ExitCode::FAILURE;
         }
     };
+    if records {
+        let cat = Catalogue::builtin();
+        for f in &cell.features {
+            let name = cat
+                .class(f.objl)
+                .map(|c| c.acronym.clone())
+                .unwrap_or_else(|| format!("OBJL{}", f.objl));
+            println!("{name} {} {}", f.rcid, f.rver);
+        }
+        return ExitCode::SUCCESS;
+    }
     let d = &cell.dataset;
     println!("Dataset        {}", d.name);
     println!(
