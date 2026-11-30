@@ -162,8 +162,9 @@ pub struct FeatureRecord {
     pub rver: u16,
     /// Update instruction.
     pub ruin: UpdateInstruction,
-    /// Feature long name (from FOID).
-    pub name: FeatureName,
+    /// Feature long name (from FOID). Update records that delete or modify a
+    /// feature may leave it out; base cell records always carry it.
+    pub name: Option<FeatureName>,
     /// Attributes (ATTF).
     pub attributes: Vec<RawAttribute>,
     /// National attributes (NATF).
@@ -239,7 +240,8 @@ pub struct DatasetInfo {
     pub sounding_datum: u8,
     /// Compilation scale (CSCL).
     pub compilation_scale: u32,
-    /// Coordinate multiplication factor (COMF).
+    /// Coordinate multiplication factor (COMF). 0 in update files, which
+    /// use the factor of their base cell.
     pub comf: u32,
     /// 3-D (sounding) multiplication factor (SOMF).
     pub somf: u32,
@@ -444,10 +446,21 @@ fn read_dspm(field: &Field, info: &mut DatasetInfo) -> Result<(), S57Error> {
 }
 
 fn read_feature(rec: &Record, frid: &Field) -> Result<FeatureRecord, S57Error> {
-    let foid = rec.field("FOID").ok_or(S57Error::Missing {
-        tag: "FOID",
-        label: "",
-    })?;
+    let name = match rec.field("FOID") {
+        Some(foid) => Some(FeatureName {
+            agen: uint(foid, "FOID", "AGEN")?,
+            fidn: uint(foid, "FOID", "FIDN")?,
+            fids: uint(foid, "FOID", "FIDS")?,
+        }),
+        None => None,
+    };
+    let ruin = UpdateInstruction::from(uint::<u8>(frid, "FRID", "RUIN")?);
+    if name.is_none() && ruin == UpdateInstruction::Insert {
+        return Err(S57Error::Missing {
+            tag: "FOID",
+            label: "",
+        });
+    }
     let mut spatial = Vec::new();
     for f in rec.fields_with("FSPT") {
         for g in &f.groups {
@@ -499,12 +512,8 @@ fn read_feature(rec: &Record, frid: &Field) -> Result<FeatureRecord, S57Error> {
         grup: uint(frid, "FRID", "GRUP")?,
         objl: uint(frid, "FRID", "OBJL")?,
         rver: uint(frid, "FRID", "RVER")?,
-        ruin: UpdateInstruction::from(uint::<u8>(frid, "FRID", "RUIN")?),
-        name: FeatureName {
-            agen: uint(foid, "FOID", "AGEN")?,
-            fidn: uint(foid, "FOID", "FIDN")?,
-            fids: uint(foid, "FOID", "FIDS")?,
-        },
+        ruin,
+        name,
         attributes: attributes(rec.field("ATTF"), "ATTF")?,
         national_attributes: attributes(rec.field("NATF"), "NATF")?,
         spatial,
@@ -594,7 +603,8 @@ pub fn read_cell(bytes: &[u8]) -> Result<CellFile, S57Error> {
         }
         // Other records (for example catalogue CATD) are not part of a cell.
     }
-    if cell.dataset.comf == 0 {
+    // Update files carry no DSPM; they use the COMF and SOMF of their base cell.
+    if cell.dataset.comf == 0 && cell.dataset.update == 0 {
         return Err(S57Error::Missing {
             tag: "DSPM",
             label: "",

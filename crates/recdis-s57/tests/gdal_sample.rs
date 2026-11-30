@@ -78,8 +78,9 @@ fn req_chart_001_depth_area_matches_gdal() {
     let f = cell.features.iter().find(|f| f.rcid == 2).expect("RCID 2");
     assert_eq!(f.prim, FeaturePrimitive::Area);
     assert_eq!((f.grup, f.objl, f.rver), (1, 42, 1));
-    assert_eq!(f.name.to_string(), "FFFF7F4F104502D3");
-    assert_eq!((f.name.fidn, f.name.fids), (2_135_887_941, 723));
+    let name = f.name.expect("base cell features carry FOID");
+    assert_eq!(name.to_string(), "FFFF7F4F104502D3");
+    assert_eq!((name.fidn, name.fids), (2_135_887_941, 723));
     let attr = |acr: &str| {
         let code = cat.attribute_by_acronym(acr).expect("known attribute").code;
         f.attributes
