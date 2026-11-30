@@ -55,3 +55,5 @@ jobs:
           cargo +nightly fuzz run iso8211_header -- -max_total_time=60
           mkdir -p corpus/s57_cell
           cargo +nightly fuzz run s57_cell corpus/s57_cell seeds/s57_cell -- -max_total_time=60
+          mkdir -p corpus/catalog
+          cargo +nightly fuzz run catalog corpus/catalog seeds/catalog -- -max_total_time=60

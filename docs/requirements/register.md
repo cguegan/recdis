@@ -11,8 +11,9 @@ Status: `planned`, `in progress`, `implemented`, `verified` (a test proves it).
 | REQ-CHART-001 | Read S-57 base cells (ISO 8211 encoded) | IHO S-57 Ed 3.1 | to map | 1 | in progress |
 | REQ-CHART-002 | Apply S-57 update files in sequence, refuse gaps | IHO S-57 Ed 3.1 | to map | 1 | implemented |
 | REQ-CHART-003 | Reject malformed input without crashing | IEC 63154 | to map | 1 | in progress |
-| REQ-CHART-004 | Select cells by usage band and best scale, show overscale | IHO S-52 | to map | 1 | planned |
+| REQ-CHART-004 | Select cells by usage band and best scale, show overscale | IHO S-52 | to map | 1 | in progress |
 | REQ-CHART-005 | Refuse encrypted cells clearly when no S-63 provider is installed | IHO S-63 | to map | 1 | implemented |
+| REQ-CHART-006 | Read the exchange set catalogue and refuse files whose CRC does not match | IHO S-57 Ed 3.1 Part 3 | to map | 1 | implemented |
 | REQ-DISP-001 | Portray ENC data with the S-52 Presentation Library | IHO S-52 | to map | 2 | planned |
 | REQ-DISP-002 | Day, dusk and night colour tables | IHO S-52 | to map | 2 | planned |
 | REQ-DISP-003 | Safety contour, safety depth and depth shades set by the mariner | IEC 61174, IHO S-52 | to map | 2 | planned |

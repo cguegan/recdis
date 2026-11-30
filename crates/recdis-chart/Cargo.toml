@@ -16,6 +16,7 @@ layer = 1
 recdis-model = { path = "../recdis-model" }
 recdis-s57 = { path = "../recdis-s57" }
 recdis-protection = { path = "../recdis-protection" }
+rstar = "0.14"
 
 [lints]
 workspace = true
