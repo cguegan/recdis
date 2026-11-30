@@ -13,7 +13,12 @@ publish = false
 layer = 3
 
 [dependencies]
+bytemuck = { version = "1", features = ["derive"] }
+lyon_tessellation = "1"
+pollster = "1"
+recdis-model = { path = "../recdis-model" }
 recdis-portrayal = { path = "../recdis-portrayal" }
+wgpu = "30"
 
 [lints]
 workspace = true

@@ -15,11 +15,12 @@ Status: `planned`, `in progress`, `implemented`, `verified` (a test proves it).
 | REQ-CHART-005 | Refuse encrypted cells clearly when no S-63 provider is installed | IHO S-63 | to map | 1 | implemented |
 | REQ-CHART-006 | Read the exchange set catalogue and refuse files whose CRC does not match | IHO S-57 Ed 3.1 Part 3 | to map | 1 | implemented |
 | REQ-DISP-001 | Portray ENC data with the S-52 Presentation Library | IHO S-52 | to map | 2 | planned |
-| REQ-DISP-002 | Day, dusk and night colour tables | IHO S-52 | to map | 2 | planned |
+| REQ-DISP-002 | Day, dusk and night colour tables | IHO S-52 | to map | 2 | in progress |
 | REQ-DISP-003 | Safety contour, safety depth and depth shades set by the mariner | IEC 61174, IHO S-52 | to map | 2 | planned |
 | REQ-DISP-004 | Display base, standard and other categories | IEC 61174, IHO S-52 | to map | 2 | planned |
 | REQ-DISP-005 | Pass the S-64 display test datasets | IHO S-64 | to map | 2 | planned |
-| REQ-DISP-006 | Correct physical symbol size for the display's pixel pitch | IHO S-52 | to map | 2 | planned |
+| REQ-DISP-006 | Correct physical symbol size for the display's pixel pitch | IHO S-52 | to map | 2 | in progress |
+| REQ-DISP-007 | Hide features below their minimum display scale (SCAMIN) | IHO S-52 | to map | 1 | implemented |
 | REQ-SENS-001 | Accept IEC 61162-1 and -2 serial input | IEC 61162-1, -2 | to map | 3 | planned |
 | REQ-SENS-002 | Accept IEC 61162-450 network input | IEC 61162-450 | to map | 3 | planned |
 | REQ-SENS-003 | Accept Signal K input, tagged by source | Project decision (ADR 0008) | n/a | 3 | planned |
