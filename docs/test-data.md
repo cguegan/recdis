@@ -9,6 +9,7 @@ into `testdata/`, which is ignored by git.
 | IHO S-64 test datasets | Display and ECDIS behaviour tests (Phase 2 gate) | IHO website, S-64 publication page | `testdata/s64/` |
 | IHO S-52 Presentation Library 4.0 | Look-up tables, symbols, colour tables | IHO website, S-52 publication page | `testdata/preslib/` |
 | S-57 Object Catalogue | Object class and attribute mapping | IHO S-57 Appendix A (also in GDAL's `s57*.csv` files) | `crates/recdis-s57/catalogue/` (Phase 1, licence to check) |
+| GDAL S-57 sample cell `1B5X02NE.000` (MIT, synthetic, 9 KB) | Committed reader tests, checked against GDAL `ogrinfo` | GDAL `autotest/ogr/data/s57/` | `crates/recdis-s57/tests/data/` (the one exception to "no chart data") |
 | Recorded passages | Sensor replay tests | Recorded with `recdis-sim` or on board | `testdata/voyages/` |
 
 Before any of this data is redistributed (for example in CI caches or release

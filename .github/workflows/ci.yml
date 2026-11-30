@@ -41,7 +41,7 @@ jobs:
       - uses: EmbarkStudios/cargo-deny-action@v2
 
   fuzz:
-    name: Fuzz ISO 8211 header (60 s)
+    name: Fuzz parsers (60 s each)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -51,4 +51,7 @@ jobs:
           cargo +nightly install cargo-fuzz --locked
       - name: Run fuzzer
         working-directory: fuzz
-        run: cargo +nightly fuzz run iso8211_header -- -max_total_time=60
+        run: |
+          cargo +nightly fuzz run iso8211_header -- -max_total_time=60
+          mkdir -p corpus/s57_cell
+          cargo +nightly fuzz run s57_cell corpus/s57_cell seeds/s57_cell -- -max_total_time=60

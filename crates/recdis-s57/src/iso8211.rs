@@ -28,6 +28,8 @@ pub struct Leader {
     pub record_length: usize,
     /// Record kind.
     pub kind: RecordKind,
+    /// Length of the field controls at the start of each DDR field (0 in data records).
+    pub field_control_length: usize,
     /// Offset of the field area from the start of the record.
     pub field_area_start: usize,
     /// Number of digits used for each field length in the directory.
@@ -124,6 +126,11 @@ pub fn parse_leader(record: &[u8]) -> Result<Leader, Iso8211Error> {
         b'R' => RecordKind::DataRepeating,
         other => return Err(Iso8211Error::UnknownRecordKind(other)),
     };
+    let field_control_length = if &l[10..12] == b"  " {
+        0
+    } else {
+        digits(&l[10..12], 10)?
+    };
     let field_area_start = digits(&l[12..17], 12)?;
     let size_of_length = entry_size(l[20])?;
     let size_of_position = entry_size(l[21])?;
@@ -137,6 +144,7 @@ pub fn parse_leader(record: &[u8]) -> Result<Leader, Iso8211Error> {
     Ok(Leader {
         record_length,
         kind,
+        field_control_length,
         field_area_start,
         size_of_length,
         size_of_position,
