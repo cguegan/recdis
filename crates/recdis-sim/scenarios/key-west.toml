@@ -1,0 +1,60 @@
+# Own ship leaves Key West by the Main Ship Channel; two AIS targets
+# cross ahead; faults are injected one after another so each alert can be
+# checked. Times are seconds after the start.
+
+name = "Key West departure"
+start = "2026-06-01T12:00:00Z"
+rate_hz = 1.0
+
+[own_ship]
+route = [
+  [24.5560, -81.8080],
+  [24.5300, -81.8120],
+  [24.4900, -81.8020],
+  [24.4500, -81.7980],
+]
+speed_kn = 10.0
+depth_m = 12.0
+
+[[target]]
+mmsi = 367123450
+route = [[24.4700, -81.8600], [24.4700, -81.7400]]
+speed_kn = 14.0
+report_s = 10.0
+
+[[target]]
+mmsi = 538009876
+route = [[24.4300, -81.7700], [24.5100, -81.8300]]
+speed_kn = 6.0
+report_s = 10.0
+
+[[fault]]
+kind = "gps_loss"
+at_s = 120.0
+duration_s = 30.0
+
+[[fault]]
+kind = "invalid_fix"
+at_s = 240.0
+duration_s = 30.0
+
+[[fault]]
+kind = "position_jump"
+at_s = 360.0
+duration_s = 5.0
+metres = 800.0
+
+[[fault]]
+kind = "bad_checksum"
+at_s = 480.0
+duration_s = 10.0
+
+[[fault]]
+kind = "frozen_heading"
+at_s = 600.0
+duration_s = 60.0
+
+[[fault]]
+kind = "depth_loss"
+at_s = 720.0
+duration_s = 30.0
