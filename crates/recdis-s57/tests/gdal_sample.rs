@@ -147,3 +147,40 @@ fn req_chart_003_fuzz_finds_stay_fixed() {
     let deep = include_bytes!("data/fuzz/deep-format-nesting.bin");
     assert!(s57::read_cell(deep).is_err());
 }
+
+#[test]
+fn req_chart_001_geometry_matches_gdal() {
+    use recdis_s57::geometry::{Geometry, feature_geometry};
+    let cell = cell();
+    // Every feature builds.
+    for f in &cell.features {
+        feature_geometry(&cell, f).expect("geometry builds");
+    }
+    // DEPARE RCID 2: ogrinfo prints a 27-point ring starting and ending at
+    // (60.979426 -32.498666); its shoelace area is 1.501773192558e-05 deg².
+    let f = cell.features.iter().find(|f| f.rcid == 2).expect("RCID 2");
+    let Ok(Geometry::Area(polys)) = feature_geometry(&cell, f) else {
+        panic!("DEPARE 2 is an area");
+    };
+    assert_eq!(polys.len(), 1);
+    let ring = &polys[0].exterior;
+    assert_eq!(ring.len(), 27);
+    assert_eq!(ring.first(), ring.last());
+    assert!(
+        ring.iter()
+            .any(|p| (p.lon - 60.979426).abs() < 1e-9 && (p.lat + 32.498666).abs() < 1e-9)
+    );
+    let area: f64 = ring
+        .windows(2)
+        .map(|w| w[0].lon * w[1].lat - w[1].lon * w[0].lat)
+        .sum::<f64>()
+        .abs()
+        / 2.0;
+    assert!((area - 1.501773192558e-5).abs() < 1e-15, "{area}");
+    // COALNE RCID 1 is one 15-point line.
+    let f = cell.features.iter().find(|f| f.rcid == 1).expect("RCID 1");
+    let Ok(Geometry::Lines(lines)) = feature_geometry(&cell, f) else {
+        panic!("COALNE 1 is a line");
+    };
+    assert_eq!(lines.iter().map(Vec::len).collect::<Vec<_>>(), [15]);
+}

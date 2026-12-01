@@ -2,17 +2,20 @@
 //!
 //! `recdis-tools s57-info [--updates] [--records] <file>` prints a summary of
 //! an S-57 cell file. `--updates` applies the update files found next to a
-//! base cell first; `--records` lists every feature as `CLASS RCID RVER`.
+//! base cell first; `--records` lists every feature as `CLASS RCID RVER`;
+//! `--geometry` lists every feature's geometry summary
+//! (`CLASS RCID KIND parts points area`), for comparison with GDAL.
 
 use std::collections::BTreeMap;
 use std::process::ExitCode;
 
 use recdis_s57::catalogue::Catalogue;
+use recdis_s57::geometry::{self, Geometry, LonLat};
 use recdis_s57::s57::{self, UpdateInstruction, VectorKind};
 use recdis_s57::update;
 
 fn usage() -> ExitCode {
-    eprintln!("usage: recdis-tools s57-info [--updates] [--records] <file.000>");
+    eprintln!("usage: recdis-tools s57-info [--updates] [--records|--geometry] <file.000>");
     ExitCode::from(2)
 }
 
@@ -26,17 +29,19 @@ fn main() -> ExitCode {
     }
     let mut updates = false;
     let mut records = false;
+    let mut geometry = false;
     let mut path = None;
     for a in rest {
         match a.as_str() {
             "--updates" => updates = true,
             "--records" => records = true,
+            "--geometry" => geometry = true,
             p if path.is_none() && !p.starts_with("--") => path = Some(p),
             _ => return usage(),
         }
     }
     match path {
-        Some(p) => s57_info(p, updates, records),
+        Some(p) => s57_info(p, updates, records, geometry),
         None => usage(),
     }
 }
@@ -60,7 +65,7 @@ fn read_with_updates(path: &std::path::Path) -> Result<s57::CellFile, String> {
     Ok(cell)
 }
 
-fn s57_info(path: &str, updates: bool, records: bool) -> ExitCode {
+fn s57_info(path: &str, updates: bool, records: bool, geometry: bool) -> ExitCode {
     let path = std::path::Path::new(path);
     let result = if updates {
         read_with_updates(path)
@@ -84,6 +89,9 @@ fn s57_info(path: &str, updates: bool, records: bool) -> ExitCode {
             println!("{name} {} {}", f.rcid, f.rver);
         }
         return ExitCode::SUCCESS;
+    }
+    if geometry {
+        return print_geometry(&cell);
     }
     let d = &cell.dataset;
     println!("Dataset        {}", d.name);
@@ -141,4 +149,58 @@ fn s57_info(path: &str, updates: bool, records: bool) -> ExitCode {
     println!("  edges           {:>6}", count(VectorKind::Edge));
     println!("  faces           {:>6}", count(VectorKind::Face));
     ExitCode::SUCCESS
+}
+
+/// Shoelace area in square degrees (absolute value).
+fn ring_area(r: &[LonLat]) -> f64 {
+    r.windows(2)
+        .map(|w| w[0].lon * w[1].lat - w[1].lon * w[0].lat)
+        .sum::<f64>()
+        .abs()
+        / 2.0
+}
+
+fn print_geometry(cell: &s57::CellFile) -> ExitCode {
+    let cat = Catalogue::builtin();
+    let mut failed = false;
+    for f in &cell.features {
+        let name = cat
+            .class(f.objl)
+            .map(|c| c.acronym.clone())
+            .unwrap_or_else(|| format!("OBJL{}", f.objl));
+        match geometry::feature_geometry(cell, f) {
+            Ok(Geometry::None) => println!("{name} {} none 0 0 0", f.rcid),
+            Ok(Geometry::Point(_)) => println!("{name} {} point 1 1 0", f.rcid),
+            Ok(Geometry::Soundings(s)) => println!("{name} {} soundings 1 {} 0", f.rcid, s.len()),
+            Ok(Geometry::Lines(l)) => println!(
+                "{name} {} lines {} {} 0",
+                f.rcid,
+                l.len(),
+                l.iter().map(Vec::len).sum::<usize>()
+            ),
+            Ok(Geometry::Area(p)) => {
+                let area: f64 = p
+                    .iter()
+                    .map(|p| {
+                        ring_area(&p.exterior) - p.holes.iter().map(|h| ring_area(h)).sum::<f64>()
+                    })
+                    .sum();
+                let rings: usize = p.iter().map(|p| 1 + p.holes.len()).sum();
+                let points: usize = p
+                    .iter()
+                    .map(|p| p.exterior.len() + p.holes.iter().map(Vec::len).sum::<usize>())
+                    .sum();
+                println!("{name} {} area {rings} {points} {area:.12e}", f.rcid);
+            }
+            Err(e) => {
+                eprintln!("{name} {}: {e}", f.rcid);
+                failed = true;
+            }
+        }
+    }
+    if failed {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    }
 }

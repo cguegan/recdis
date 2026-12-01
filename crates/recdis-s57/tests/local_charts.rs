@@ -3,12 +3,12 @@
 //!
 //! Chart data is not committed (see docs/test-data.md), so this test does
 //! nothing on a clean checkout and in CI. On a developer machine with NOAA
-//! ENCs downloaded, it checks that every base cell reads and that all of its
-//! updates apply.
+//! ENCs downloaded, it checks that every base cell reads, that all of its
+//! updates apply, and that every feature's geometry builds.
 
 use std::path::{Path, PathBuf};
 
-use recdis_s57::{s57, update};
+use recdis_s57::{geometry, s57, update};
 
 fn base_cells(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
@@ -49,11 +49,15 @@ fn load(base: &Path) -> Result<Outcome, String> {
             Err(e) => return Err(format!("{}: {e}", p.display())),
         }
     }
+    for f in &cell.features {
+        geometry::feature_geometry(&cell, f)
+            .map_err(|e| format!("{}: feature {}: {e}", base.display(), f.rcid))?;
+    }
     Ok(Outcome::Updated(n))
 }
 
 #[test]
-fn req_chart_002_every_local_chart_reads_and_updates() {
+fn req_chart_002_every_local_chart_reads_updates_and_builds() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/enc");
     let mut cells = Vec::new();
     base_cells(&root, &mut cells);

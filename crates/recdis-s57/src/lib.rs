@@ -5,10 +5,12 @@
 //! - [`ddf`]: field definitions and typed subfield values.
 //! - [`s57`]: S-57 dataset, feature and vector records.
 //! - [`update`]: applying update files to a base cell.
+//! - [`geometry`]: points, lines and areas from the chain-node topology.
 //! - [`catalogue`]: S-57 object classes and attributes.
 
 pub mod catalogue;
 pub mod ddf;
+pub mod geometry;
 pub mod iso8211;
 pub mod s57;
 pub mod update;
