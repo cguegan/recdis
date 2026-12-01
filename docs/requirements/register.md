@@ -9,7 +9,7 @@ Status: `planned`, `in progress`, `implemented`, `verified` (a test proves it).
 | ID | Requirement (short) | Source | Clause | Phase | Status |
 | --- | --- | --- | --- | --- | --- |
 | REQ-CHART-001 | Read S-57 base cells (ISO 8211 encoded) | IHO S-57 Ed 3.1 | to map | 1 | in progress |
-| REQ-CHART-002 | Apply S-57 update files in sequence, refuse gaps | IHO S-57 Ed 3.1 | to map | 1 | planned |
+| REQ-CHART-002 | Apply S-57 update files in sequence, refuse gaps | IHO S-57 Ed 3.1 | to map | 1 | implemented |
 | REQ-CHART-003 | Reject malformed input without crashing | IEC 63154 | to map | 1 | in progress |
 | REQ-CHART-004 | Select cells by usage band and best scale, show overscale | IHO S-52 | to map | 1 | planned |
 | REQ-CHART-005 | Refuse encrypted cells clearly when no S-63 provider is installed | IHO S-63 | to map | 1 | implemented |
