@@ -8,48 +8,7 @@ use std::fmt;
 
 use crate::s57::{CellFile, FeaturePrimitive, FeatureRecord, VectorKey, VectorKind};
 
-/// A position in degrees, longitude first (x, y) as GIS tools print it.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct LonLat {
-    /// Longitude in degrees, east positive.
-    pub lon: f64,
-    /// Latitude in degrees, north positive.
-    pub lat: f64,
-}
-
-/// A sounding: position and depth in metres (positive down).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Sounding {
-    /// Position of the sounding.
-    pub pos: LonLat,
-    /// Depth in metres.
-    pub depth: f64,
-}
-
-/// One polygon: an exterior ring and its holes. Rings are closed (the first
-/// point is repeated at the end).
-#[derive(Debug, Clone, PartialEq)]
-pub struct Polygon {
-    /// Exterior ring.
-    pub exterior: Vec<LonLat>,
-    /// Interior rings (holes).
-    pub holes: Vec<Vec<LonLat>>,
-}
-
-/// Geometry of one feature.
-#[derive(Debug, Clone, PartialEq)]
-pub enum Geometry {
-    /// The feature has no geometry (meta and collection objects).
-    None,
-    /// One point.
-    Point(LonLat),
-    /// Soundings (a sounding feature holds many).
-    Soundings(Vec<Sounding>),
-    /// One or more line strings.
-    Lines(Vec<Vec<LonLat>>),
-    /// One or more polygons.
-    Area(Vec<Polygon>),
-}
+pub use recdis_model::geometry::{Geometry, LonLat, Polygon, Sounding};
 
 /// Why a feature's geometry could not be built.
 #[derive(Debug, Clone, PartialEq, Eq)]

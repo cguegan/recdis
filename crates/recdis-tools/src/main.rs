@@ -4,7 +4,14 @@
 //! an S-57 cell file. `--updates` applies the update files found next to a
 //! base cell first; `--records` lists every feature as `CLASS RCID RVER`;
 //! `--geometry` lists every feature's geometry summary
-//! (`CLASS RCID KIND parts points area`), for comparison with GDAL.
+//! (`CLASS RCID KIND parts points area`), for comparison with GDAL;
+//! `--attributes` lists every feature's typed attributes
+//! (`CLASS RCID LNAM CODE=value|...`, `?` for an unknown value).
+//!
+//! `recdis-tools chart-store <folder> [--load-all] [--select S W N E SCALE]`
+//! opens a folder of ENCs as a chart store and lists its cells by usage
+//! band. `--load-all` loads every cell (checking CRCs and updates);
+//! `--select` prints the cells chosen for a view at a display scale.
 
 use std::collections::BTreeMap;
 use std::process::ExitCode;
@@ -15,7 +22,10 @@ use recdis_s57::s57::{self, UpdateInstruction, VectorKind};
 use recdis_s57::update;
 
 fn usage() -> ExitCode {
-    eprintln!("usage: recdis-tools s57-info [--updates] [--records|--geometry] <file.000>");
+    eprintln!(
+        "usage: recdis-tools s57-info [--updates] [--records|--geometry|--attributes] <file.000>"
+    );
+    eprintln!("       recdis-tools chart-store <folder> [--load-all] [--select S W N E SCALE]");
     ExitCode::from(2)
 }
 
@@ -24,24 +34,29 @@ fn main() -> ExitCode {
     let Some((cmd, rest)) = args.split_first() else {
         return usage();
     };
+    if cmd == "chart-store" {
+        return chart_store(rest);
+    }
     if cmd != "s57-info" {
         return usage();
     }
     let mut updates = false;
     let mut records = false;
     let mut geometry = false;
+    let mut attributes = false;
     let mut path = None;
     for a in rest {
         match a.as_str() {
             "--updates" => updates = true,
             "--records" => records = true,
             "--geometry" => geometry = true,
+            "--attributes" => attributes = true,
             p if path.is_none() && !p.starts_with("--") => path = Some(p),
             _ => return usage(),
         }
     }
     match path {
-        Some(p) => s57_info(p, updates, records, geometry),
+        Some(p) => s57_info(p, updates, records, geometry, attributes),
         None => usage(),
     }
 }
@@ -65,7 +80,13 @@ fn read_with_updates(path: &std::path::Path) -> Result<s57::CellFile, String> {
     Ok(cell)
 }
 
-fn s57_info(path: &str, updates: bool, records: bool, geometry: bool) -> ExitCode {
+fn s57_info(
+    path: &str,
+    updates: bool,
+    records: bool,
+    geometry: bool,
+    attributes: bool,
+) -> ExitCode {
     let path = std::path::Path::new(path);
     let result = if updates {
         read_with_updates(path)
@@ -92,6 +113,9 @@ fn s57_info(path: &str, updates: bool, records: bool, geometry: bool) -> ExitCod
     }
     if geometry {
         return print_geometry(&cell);
+    }
+    if attributes {
+        return print_attributes(&cell);
     }
     let d = &cell.dataset;
     println!("Dataset        {}", d.name);
@@ -196,6 +220,111 @@ fn print_geometry(cell: &s57::CellFile) -> ExitCode {
                 eprintln!("{name} {}: {e}", f.rcid);
                 failed = true;
             }
+        }
+    }
+    if failed {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
+fn print_attributes(cell: &s57::CellFile) -> ExitCode {
+    let (ds, _) = recdis_s57::convert::to_dataset(cell);
+    for (rec, f) in cell.features.iter().zip(&ds.features) {
+        let lnam = f.id.map(|i| i.to_string()).unwrap_or_default();
+        let attrs: Vec<String> = f
+            .attributes
+            .iter()
+            .map(|a| match a.value {
+                recdis_model::AttributeValue::Unknown => format!("{}=?", a.code),
+                ref v => format!("{}={v}", a.code),
+            })
+            .collect();
+        println!("{} {} {lnam} {}", f.class, rec.rcid, attrs.join("|"));
+    }
+    ExitCode::SUCCESS
+}
+
+fn chart_store(args: &[String]) -> ExitCode {
+    use recdis_chart::ChartStore;
+    use recdis_model::{BBox, UsageBand};
+
+    let Some((root, rest)) = args.split_first() else {
+        return usage();
+    };
+    let mut load_all = false;
+    let mut select = None;
+    let mut it = rest.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--load-all" => load_all = true,
+            "--select" => {
+                let v: Vec<f64> = it.by_ref().take(5).filter_map(|s| s.parse().ok()).collect();
+                let [s, w, n, e, scale] = v[..] else {
+                    return usage();
+                };
+                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                let scale = scale as u32;
+                select = Some((BBox::new(s, w, n, e), scale));
+            }
+            _ => return usage(),
+        }
+    }
+    let started = std::time::Instant::now();
+    let (store, issues) = match ChartStore::open(std::path::Path::new(root)) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    println!(
+        "Opened {} cells in {:.1} s",
+        store.cells().len(),
+        started.elapsed().as_secs_f64()
+    );
+    for b in UsageBand::ALL {
+        let n = store.cells().iter().filter(|c| c.usage == Some(b)).count();
+        println!("  band {} {:<9} {n:>5}", b.number(), format!("{b:?}"));
+    }
+    let updates: usize = store.cells().iter().map(|c| c.updates.len()).sum();
+    println!("  update files     {updates:>5}");
+    for i in &issues {
+        println!("Left out {}: {}", i.cell, i.error);
+    }
+    let mut failed = false;
+    if load_all {
+        let started = std::time::Instant::now();
+        let mut features = 0;
+        for c in store.cells() {
+            match store.load(&c.name) {
+                Ok(d) => features += d.features.len(),
+                Err(e) => {
+                    failed = true;
+                    println!("Failed {}: {e}", c.name);
+                }
+            }
+        }
+        println!(
+            "Loaded every cell: {features} features in {:.1} s",
+            started.elapsed().as_secs_f64()
+        );
+    }
+    if let Some((view, scale)) = select {
+        let s = store.select(view, scale);
+        println!(
+            "Selected for 1:{scale} (band {}): {} cells{}",
+            UsageBand::for_scale(scale).number(),
+            s.cells.len(),
+            if s.finer_available {
+                ", larger scale data available"
+            } else {
+                ""
+            }
+        );
+        for c in &s.cells {
+            println!("  {} band {}", c.name, c.usage.map_or(0, UsageBand::number));
         }
     }
     if failed {
