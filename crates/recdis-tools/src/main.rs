@@ -16,6 +16,11 @@
 //! `recdis-tools render <folder> --centre LAT LON --scale N --out FILE.png
 //! [--size WxH] [--palette day|dusk|night] [--safety M] [--dpi D]` draws the
 //! chart with the plain Phase 1 portrayal into a PNG, without a window.
+//!
+//! `recdis-tools gdal-compare <folder> [--verbose]` compares every cell
+//! with GDAL's `ogrinfo` (see the `gdal_compare` module).
+
+mod gdal_compare;
 
 use std::collections::BTreeMap;
 use std::process::ExitCode;
@@ -30,6 +35,7 @@ fn usage() -> ExitCode {
         "usage: recdis-tools s57-info [--updates] [--records|--geometry|--attributes] <file.000>"
     );
     eprintln!("       recdis-tools chart-store <folder> [--load-all] [--select S W N E SCALE]");
+    eprintln!("       recdis-tools gdal-compare <folder> [--verbose]");
     eprintln!(
         "       recdis-tools render <folder> --centre LAT LON --scale N --out FILE.png [--size WxH] [--palette day|dusk|night] [--safety M] [--dpi D]"
     );
@@ -46,6 +52,9 @@ fn main() -> ExitCode {
     }
     if cmd == "render" {
         return render(rest);
+    }
+    if cmd == "gdal-compare" {
+        return gdal_compare::run(rest);
     }
     if cmd != "s57-info" {
         return usage();
