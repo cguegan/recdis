@@ -1,0 +1,245 @@
+//! Turning a display list into triangles, once per display list.
+
+use bytemuck::{Pod, Zeroable};
+use lyon_tessellation::geom::point;
+use lyon_tessellation::path::Path;
+use lyon_tessellation::{
+    BuffersBuilder, FillOptions, FillTessellator, FillVertex, LineJoin, StrokeOptions,
+    StrokeTessellator, StrokeVertex, VertexBuffers,
+};
+use recdis_model::geometry::LonLat;
+use recdis_model::mercator::Projected;
+use recdis_portrayal::display::{ColourToken, DisplayList, Palette, Rgba, Shape};
+
+use crate::view::project;
+
+/// One vertex as the GPU reads it.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
+pub struct Vertex {
+    /// Projected metres relative to the scene origin.
+    pub pos: [f32; 2],
+    /// Screen-space direction of the width offset (zero for fills).
+    pub normal: [f32; 2],
+    /// Half the line width, or the dot radius, in millimetres.
+    pub half_width_mm: f32,
+    /// Linear RGBA colour.
+    pub colour: [f32; 4],
+    /// Hidden when the display scale denominator is larger than this.
+    pub scamin: f32,
+}
+
+/// Triangles ready for upload, with the origin their positions are
+/// relative to. Positions are stored relative to the origin so that `f32`
+/// keeps millimetre precision anywhere on earth.
+#[derive(Debug, Clone)]
+pub struct Scene {
+    /// Projected origin in metres.
+    pub origin: Projected,
+    /// Vertices.
+    pub vertices: Vec<Vertex>,
+    /// Triangle indices.
+    pub indices: Vec<u32>,
+    /// Background (no data) colour, linear RGBA.
+    pub background: [f32; 4],
+}
+
+fn linear(c: Rgba) -> [f32; 4] {
+    let f = |v: u8| {
+        let s = f32::from(v) / 255.0;
+        if s <= 0.040_45 {
+            s / 12.92
+        } else {
+            ((s + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    [f(c.0[0]), f(c.0[1]), f(c.0[2]), f32::from(c.0[3]) / 255.0]
+}
+
+const DOT_SEGMENTS: u32 = 16;
+
+impl Scene {
+    /// Tessellates a display list with a palette.
+    pub fn build(list: &DisplayList, palette: Palette) -> Self {
+        let mut origin = None;
+        let mut buf: VertexBuffers<Vertex, u32> = VertexBuffers::new();
+        let mut fill = FillTessellator::new();
+        let mut stroke = StrokeTessellator::new();
+        let fill_opts = FillOptions::even_odd().with_tolerance(0.01);
+        let stroke_opts = StrokeOptions::default()
+            .with_line_width(1.0)
+            .with_line_join(LineJoin::MiterClip)
+            .with_miter_limit(2.0)
+            .with_tolerance(0.01);
+        for item in &list.items {
+            let colour = linear(palette.colour(item.colour));
+            #[allow(clippy::cast_precision_loss)]
+            let scamin = item.scamin.map_or(f32::MAX, |v| v as f32);
+            let o = *origin.get_or_insert_with(|| match &item.shape {
+                Shape::Area(p) => p
+                    .exterior
+                    .first()
+                    .map_or(Projected { x: 0.0, y: 0.0 }, |p| project(*p)),
+                Shape::Line { points, .. } => points
+                    .first()
+                    .map_or(Projected { x: 0.0, y: 0.0 }, |p| project(*p)),
+                Shape::Dot { pos, .. } => project(*pos),
+            });
+            let rel = |p: &LonLat| {
+                let q = project(*p);
+                #[allow(clippy::cast_possible_truncation)]
+                point((q.x - o.x) as f32, (q.y - o.y) as f32)
+            };
+            match &item.shape {
+                Shape::Area(poly) => {
+                    let mut b = Path::builder();
+                    for ring in std::iter::once(&poly.exterior).chain(&poly.holes) {
+                        let mut it = ring.iter();
+                        let Some(first) = it.next() else { continue };
+                        b.begin(rel(first));
+                        for p in it {
+                            b.line_to(rel(p));
+                        }
+                        b.end(true);
+                    }
+                    let path = b.build();
+                    // A malformed ring is skipped rather than stopping the chart.
+                    let _ = fill.tessellate_path(
+                        &path,
+                        &fill_opts,
+                        &mut BuffersBuilder::new(&mut buf, |v: FillVertex| Vertex {
+                            pos: v.position().to_array(),
+                            normal: [0.0, 0.0],
+                            half_width_mm: 0.0,
+                            colour,
+                            scamin,
+                        }),
+                    );
+                }
+                Shape::Line { points, width_mm } => {
+                    if points.len() < 2 {
+                        continue;
+                    }
+                    let mut b = Path::builder();
+                    b.begin(rel(&points[0]));
+                    for p in &points[1..] {
+                        b.line_to(rel(p));
+                    }
+                    let closed = points.first() == points.last();
+                    b.end(closed);
+                    let path = b.build();
+                    let half = width_mm / 2.0;
+                    let _ = stroke.tessellate_path(
+                        &path,
+                        &stroke_opts,
+                        &mut BuffersBuilder::new(&mut buf, |v: StrokeVertex| Vertex {
+                            pos: v.position_on_path().to_array(),
+                            normal: v.normal().to_array(),
+                            half_width_mm: half,
+                            colour,
+                            scamin,
+                        }),
+                    );
+                }
+                Shape::Dot { pos, diameter_mm } => {
+                    #[allow(clippy::cast_possible_truncation)]
+                    let base = buf.vertices.len() as u32;
+                    let c = rel(pos).to_array();
+                    let r = diameter_mm / 2.0;
+                    buf.vertices.push(Vertex {
+                        pos: c,
+                        normal: [0.0, 0.0],
+                        half_width_mm: r,
+                        colour,
+                        scamin,
+                    });
+                    for i in 0..DOT_SEGMENTS {
+                        #[allow(clippy::cast_precision_loss)]
+                        let a = i as f32 / DOT_SEGMENTS as f32 * std::f32::consts::TAU;
+                        buf.vertices.push(Vertex {
+                            pos: c,
+                            normal: [a.cos(), a.sin()],
+                            half_width_mm: r,
+                            colour,
+                            scamin,
+                        });
+                        buf.indices
+                            .extend([base, base + 1 + i, base + 1 + (i + 1) % DOT_SEGMENTS]);
+                    }
+                }
+            }
+        }
+        Scene {
+            origin: origin.unwrap_or(Projected { x: 0.0, y: 0.0 }),
+            vertices: buf.vertices,
+            indices: buf.indices,
+            background: linear(palette.colour(ColourToken::NoData)),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use recdis_model::geometry::Polygon;
+    use recdis_portrayal::display::DrawItem;
+
+    #[test]
+    fn square_with_hole_and_line_and_dot() {
+        let p = |lon, lat| LonLat { lon, lat };
+        let sq = |a: f64, b: f64| vec![p(a, a), p(b, a), p(b, b), p(a, b), p(a, a)];
+        let list = DisplayList {
+            items: vec![
+                DrawItem {
+                    colour: ColourToken::Land,
+                    scamin: None,
+                    shape: Shape::Area(Polygon {
+                        exterior: sq(0.0, 0.01),
+                        holes: vec![sq(0.004, 0.006)],
+                    }),
+                },
+                DrawItem {
+                    colour: ColourToken::Coastline,
+                    scamin: None,
+                    shape: Shape::Line {
+                        points: vec![p(0.0, 0.0), p(0.01, 0.01)],
+                        width_mm: 0.4,
+                    },
+                },
+                DrawItem {
+                    colour: ColourToken::AidToNavigation,
+                    scamin: None,
+                    shape: Shape::Dot {
+                        pos: p(0.005, 0.005),
+                        diameter_mm: 2.0,
+                    },
+                },
+            ],
+        };
+        let s = Scene::build(&list, Palette::Day);
+        assert_eq!(s.indices.len() % 3, 0);
+        // A square with a square hole needs 8 triangles.
+        let fill_tris = s
+            .indices
+            .chunks(3)
+            .filter(|t| {
+                t.iter()
+                    .all(|&i| s.vertices[i as usize].half_width_mm == 0.0)
+            })
+            .count();
+        assert_eq!(fill_tris, 8);
+        // The line's vertices sit on the path with unit normals.
+        assert!(
+            s.vertices
+                .iter()
+                .any(|v| (v.half_width_mm - 0.2).abs() < 1e-6)
+        );
+        // The dot is a fan of 16 triangles.
+        let dot = s
+            .vertices
+            .iter()
+            .filter(|v| (v.half_width_mm - 1.0).abs() < 1e-6)
+            .count();
+        assert_eq!(dot, 17);
+    }
+}

@@ -15,8 +15,29 @@ plugs in as a separate closed provider behind an open interface.
 
 ## Status
 
-Phase 0 (foundations). Nothing here displays a chart yet. See the
-[roadmap](docs/roadmap.md).
+Phase 1 (chart engine). Recdis reads S-57 cells with their updates and
+draws them with a plain placeholder portrayal. S-52 portrayal comes in
+Phase 2. See the [roadmap](docs/roadmap.md).
+
+## Try it
+
+Download unencrypted ENCs (for example a NOAA state package) and unzip them.
+Then run:
+
+```sh
+cargo run --release -p recdis-app -- path/to/ENC_ROOT
+```
+
+Drag to pan, and use the scroll wheel or `+` and `-` to zoom. The status bar
+shows the cursor position and the display scale. On Linux the app needs the
+usual desktop libraries (`libxkbcommon-x11` on X11).
+
+You can also render a chart to a PNG without a window:
+
+```sh
+cargo run --release -p recdis-tools -- render path/to/ENC_ROOT \
+    --centre 24.555 -81.80 --scale 20000 --safety 5 --out keywest.png
+```
 
 ## Workspace
 

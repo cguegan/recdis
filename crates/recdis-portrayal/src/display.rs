@@ -1,0 +1,139 @@
+//! The display list: what to draw, in drawing order, in geographic
+//! coordinates and physical sizes. Renderers project and scale it.
+
+use recdis_model::geometry::{LonLat, Polygon};
+
+/// A colour role. Renderers turn it into a colour through a [`Palette`], so
+/// day, dusk and night only swap the palette (REQ-DISP-002).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ColourToken {
+    /// Screen background outside chart data.
+    NoData,
+    /// Drying area (depth below zero).
+    DepthDrying,
+    /// Water shallower than the shallow contour.
+    DepthVeryShallow,
+    /// Between the shallow and the safety contour.
+    DepthMediumShallow,
+    /// Between the safety and the deep contour.
+    DepthMediumDeep,
+    /// Deeper than the deep contour.
+    DepthDeep,
+    /// Land.
+    Land,
+    /// Built-up area.
+    BuiltUp,
+    /// Coastline and shoreline constructions.
+    Coastline,
+    /// Depth contours.
+    DepthContour,
+    /// Other chart lines (bridges, pontoons).
+    ChartLine,
+    /// Buoys, beacons and lights.
+    AidToNavigation,
+    /// Isolated dangers: rocks, wrecks, obstructions.
+    Danger,
+    /// Soundings.
+    Sounding,
+}
+
+/// An 8-bit sRGB colour with alpha.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Rgba(pub [u8; 4]);
+
+/// A colour table. The colours of the plain portrayal are placeholders
+/// chosen to look familiar; S-52 colour tables replace them in Phase 2.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Palette {
+    /// Bright daylight.
+    #[default]
+    Day,
+    /// Dusk: darker, lower contrast.
+    Dusk,
+    /// Night: very dark, to keep night vision.
+    Night,
+}
+
+impl Palette {
+    /// The colour of a role in this palette.
+    pub fn colour(self, t: ColourToken) -> Rgba {
+        use ColourToken as T;
+        let day = match t {
+            T::NoData => [0x9a, 0x9a, 0x9a],
+            T::DepthDrying => [0x8c, 0xbf, 0x8c],
+            T::DepthVeryShallow => [0x73, 0xb6, 0xef],
+            T::DepthMediumShallow => [0x98, 0xc5, 0xf2],
+            T::DepthMediumDeep => [0xba, 0xd5, 0xe1],
+            T::DepthDeep => [0xd4, 0xea, 0xee],
+            T::Land => [0xc9, 0xb9, 0x7a],
+            T::BuiltUp => [0xb4, 0x9a, 0x5c],
+            T::Coastline => [0x4d, 0x4d, 0x4d],
+            T::DepthContour => [0x76, 0x89, 0x95],
+            T::ChartLine => [0x5a, 0x5a, 0x5a],
+            T::AidToNavigation => [0xb5, 0x2f, 0xa5],
+            T::Danger => [0x1c, 0x1c, 0x1c],
+            T::Sounding => [0x76, 0x89, 0x95],
+        };
+        let [r, g, b] = match self {
+            Self::Day => day,
+            Self::Dusk => day.map(|c| (u16::from(c) * 55 / 100) as u8),
+            Self::Night => day.map(|c| (u16::from(c) * 18 / 100) as u8),
+        };
+        Rgba([r, g, b, 0xff])
+    }
+}
+
+/// The geometry of one draw item.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Shape {
+    /// A filled polygon with holes.
+    Area(Polygon),
+    /// A line of a given width in millimetres on the screen.
+    Line {
+        /// Points of the line.
+        points: Vec<LonLat>,
+        /// Width in millimetres.
+        width_mm: f32,
+    },
+    /// A filled dot of a given diameter in millimetres on the screen.
+    Dot {
+        /// Centre.
+        pos: LonLat,
+        /// Diameter in millimetres.
+        diameter_mm: f32,
+    },
+}
+
+/// One thing to draw.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DrawItem {
+    /// Colour role.
+    pub colour: ColourToken,
+    /// Smallest display scale at which the item is shown (S-57 SCAMIN, the
+    /// denominator). `None` shows it at every scale. Renderers apply it at
+    /// draw time, so zooming needs no new display list.
+    pub scamin: Option<u32>,
+    /// Geometry.
+    pub shape: Shape,
+}
+
+/// Draw items in drawing order: later items are drawn over earlier ones.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct DisplayList {
+    /// The items.
+    pub items: Vec<DrawItem>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn night_is_darker_than_day() {
+        for t in [ColourToken::DepthDeep, ColourToken::Land] {
+            let d = Palette::Day.colour(t).0;
+            let n = Palette::Night.colour(t).0;
+            assert!(n[..3].iter().zip(&d[..3]).all(|(n, d)| n < d));
+        }
+    }
+}

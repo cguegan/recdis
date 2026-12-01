@@ -1,3 +1,14 @@
-//! S-52 portrayal: Presentation Library look-ups and conditional symbology to a display list.
+//! Portrayal: features to a toolkit-free display list.
 //!
-//! Placeholder: see the roadmap for the phase that fills this crate.
+//! Phase 1 holds a [`plain`] portrayal that draws depth shades, land,
+//! coastline, contours, aids to navigation and dangers with fixed rules, so
+//! charts can be seen before the S-52 Presentation Library is imported in
+//! Phase 2. The [`display`] list is what S-52 portrayal will produce too.
+//!
+//! The plain portrayal is not S-52 and must not be used for navigation.
+
+pub mod display;
+pub mod plain;
+
+pub use display::{ColourToken, DisplayList, DrawItem, Palette, Rgba, Shape};
+pub use plain::{PlainSettings, portray};

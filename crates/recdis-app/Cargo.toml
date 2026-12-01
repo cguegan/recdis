@@ -21,6 +21,8 @@ recdis-sensors = { path = "../recdis-sensors" }
 recdis-chart = { path = "../recdis-chart" }
 recdis-alerts = { path = "../recdis-alerts" }
 recdis-portrayal = { path = "../recdis-portrayal" }
+eframe = "0.37"
+recdis-model = { path = "../recdis-model" }
 
 [lints]
 workspace = true

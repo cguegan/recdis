@@ -20,7 +20,15 @@ allow = [
     "ISC",
     "Zlib",
     "Unicode-3.0",
+    # Boost licence: permissive (clipboard support on Windows, via egui).
+    "BSL-1.0",
 ]
+
+# egui's built-in fonts. Font licences cover the font data only, not code;
+# both allow bundling in MIT or Apache software with their notices kept.
+[[licenses.exceptions]]
+crate = "epaint_default_fonts"
+allow = ["OFL-1.1", "Ubuntu-font-1.0"]
 
 [bans]
 multiple-versions = "warn"

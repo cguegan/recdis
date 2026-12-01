@@ -12,6 +12,10 @@
 //! opens a folder of ENCs as a chart store and lists its cells by usage
 //! band. `--load-all` loads every cell (checking CRCs and updates);
 //! `--select` prints the cells chosen for a view at a display scale.
+//!
+//! `recdis-tools render <folder> --centre LAT LON --scale N --out FILE.png
+//! [--size WxH] [--palette day|dusk|night] [--safety M] [--dpi D]` draws the
+//! chart with the plain Phase 1 portrayal into a PNG, without a window.
 
 use std::collections::BTreeMap;
 use std::process::ExitCode;
@@ -26,6 +30,9 @@ fn usage() -> ExitCode {
         "usage: recdis-tools s57-info [--updates] [--records|--geometry|--attributes] <file.000>"
     );
     eprintln!("       recdis-tools chart-store <folder> [--load-all] [--select S W N E SCALE]");
+    eprintln!(
+        "       recdis-tools render <folder> --centre LAT LON --scale N --out FILE.png [--size WxH] [--palette day|dusk|night] [--safety M] [--dpi D]"
+    );
     ExitCode::from(2)
 }
 
@@ -36,6 +43,9 @@ fn main() -> ExitCode {
     };
     if cmd == "chart-store" {
         return chart_store(rest);
+    }
+    if cmd == "render" {
+        return render(rest);
     }
     if cmd != "s57-info" {
         return usage();
@@ -332,4 +342,113 @@ fn chart_store(args: &[String]) -> ExitCode {
     } else {
         ExitCode::SUCCESS
     }
+}
+
+fn render(args: &[String]) -> ExitCode {
+    match try_render(args) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn try_render(args: &[String]) -> Result<(), String> {
+    use recdis_chart::ChartStore;
+    use recdis_model::LonLat;
+    use recdis_portrayal::{Palette, PlainSettings, portray};
+    use recdis_render::{Headless, Scene, View};
+
+    let Some((root, rest)) = args.split_first() else {
+        return Err("missing folder".into());
+    };
+    let num = |s: Option<&String>| -> Result<f64, String> {
+        s.ok_or("missing value")?
+            .parse::<f64>()
+            .map_err(|e| e.to_string())
+    };
+    let (mut centre, mut scale, mut out) = (None, None, None);
+    let (mut w, mut h) = (1600u32, 1000u32);
+    let mut palette = Palette::Day;
+    let mut settings = PlainSettings::default();
+    let mut dpi = 96.0;
+    let mut it = rest.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--centre" => {
+                let lat = num(it.next())?;
+                let lon = num(it.next())?;
+                centre = Some(LonLat { lon, lat });
+            }
+            "--scale" => scale = Some(num(it.next())?),
+            "--out" => out = it.next().cloned(),
+            "--size" => {
+                let v = it.next().ok_or("missing size")?;
+                let (a, b) = v.split_once('x').ok_or("size is WxH")?;
+                w = a.parse().map_err(|_| "bad width")?;
+                h = b.parse().map_err(|_| "bad height")?;
+            }
+            "--palette" => {
+                palette = match it.next().map(String::as_str) {
+                    Some("day") => Palette::Day,
+                    Some("dusk") => Palette::Dusk,
+                    Some("night") => Palette::Night,
+                    _ => return Err("palette is day, dusk or night".into()),
+                }
+            }
+            "--safety" => {
+                settings.safety_contour = num(it.next())?;
+                settings.deep_contour = settings.deep_contour.max(settings.safety_contour);
+            }
+            "--dpi" => dpi = num(it.next())?,
+            other => return Err(format!("unknown option {other}")),
+        }
+    }
+    let (Some(centre), Some(scale), Some(out)) = (centre, scale, out) else {
+        return Err("--centre, --scale and --out are required".into());
+    };
+    let view = View {
+        centre,
+        scale,
+        width_px: w,
+        height_px: h,
+        px_per_mm: dpi / 25.4,
+    };
+    let (store, _) = ChartStore::open(std::path::Path::new(root)).map_err(|e| e.to_string())?;
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let sel = store.select(view.bbox(), scale as u32);
+    let cells = sel
+        .cells
+        .iter()
+        .map(|c| store.load(&c.name).map_err(|e| e.to_string()))
+        .collect::<Result<Vec<_>, _>>()?;
+    let refs: Vec<_> = cells.iter().map(AsRef::as_ref).collect();
+    let started = std::time::Instant::now();
+    let list = portray(&refs, &settings);
+    let scene = Scene::build(&list, palette);
+    let built = started.elapsed();
+    let mut gpu = Headless::new().map_err(|e| e.to_string())?;
+    let img = gpu.render(&scene, &view).map_err(|e| e.to_string())?;
+    let file = std::fs::File::create(&out).map_err(|e| format!("{out}: {e}"))?;
+    let mut enc = png::Encoder::new(std::io::BufWriter::new(file), img.width, img.height);
+    enc.set_color(png::ColorType::Rgba);
+    enc.set_depth(png::BitDepth::Eight);
+    enc.write_header()
+        .and_then(|mut wr| wr.write_image_data(&img.rgba))
+        .map_err(|e| e.to_string())?;
+    println!(
+        "{} cells, {} draw items, {} triangles, built in {:.2} s, rendered on {}{}",
+        refs.len(),
+        list.items.len(),
+        scene.indices.len() / 3,
+        built.as_secs_f64(),
+        gpu.adapter,
+        if sel.finer_available {
+            "; larger scale data available"
+        } else {
+            ""
+        }
+    );
+    Ok(())
 }
