@@ -80,6 +80,6 @@ prints what became of every file. Results on 2026-12-02:
 | 2.2.6 Re-issue | The re-issue (edition 1 with updates to 003) replaces the cell; 001 is reported as already applied; 004 applies on top |
 | 2.2.7 Cancellation | GB4X0000 cancelled and removed |
 
-The display tests (sections 3 to 7) all open. `recdis-tools coverage` on
-them still lists 101 object classes without a look-up entry, shown as
-question marks.
+The display tests (sections 3 to 7) all open, and `recdis-tools coverage`
+finds a look-up entry for every feature in them (and in the NOAA Florida
+set). New objects (NEWOBJ) draw their own SYMINS symbology.

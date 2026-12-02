@@ -1438,7 +1438,7 @@ table = "PAPER_CHART"
 priority = 4
 category = "standard"
 group = 21010
-draw = "SY(QUESMRK1)"
+draw = "CS(SYMINS02)"
 
 [[entry]]
 class = "CURENT"
@@ -1534,7 +1534,7 @@ table = "SIMPLIFIED"
 priority = 4
 category = "standard"
 group = 21010
-draw = "SY(QUESMRK1)"
+draw = "CS(SYMINS02)"
 
 # Foul ground and ice: patterns.
 
@@ -1595,3 +1595,1469 @@ priority = 3
 category = "standard"
 group = 26240
 draw = "LC(PIPARE51)"
+
+# ---- Classes added from the S-64 test data sets ----
+
+[[entry]]
+class = "ARCSLN"
+table = "PLAIN_BOUNDARIES"
+priority = 6
+category = "standard"
+group = 26040
+draw = "LS(DASH,2,TRFCD)"
+
+[[entry]]
+class = "ASLXIS"
+table = "LINES"
+priority = 6
+category = "standard"
+group = 26040
+draw = "LS(DASH,1,TRFCD)"
+
+[[entry]]
+class = "DWRTPT"
+table = "PLAIN_BOUNDARIES"
+priority = 6
+category = "standard"
+group = 25010
+draw = "LS(DASH,2,TRFCD);TX(OBJNAM,1,2,3,'15110',0,0,CHBLK,26)"
+
+[[entry]]
+class = "ISTZNE"
+table = "PLAIN_BOUNDARIES"
+priority = 6
+category = "standard"
+group = 25010
+draw = "LS(DASH,2,TRFCD)"
+
+[[entry]]
+class = "RCTLPT"
+table = "PLAIN_BOUNDARIES"
+priority = 6
+category = "standard"
+group = 25020
+draw = "LS(DASH,1,TRFCD)"
+
+[[entry]]
+class = "RECTRC"
+table = "PLAIN_BOUNDARIES"
+priority = 6
+category = "standard"
+group = 25020
+draw = "LS(DASH,1,TRFCD)"
+
+[[entry]]
+class = "TSEZNE"
+table = "PLAIN_BOUNDARIES"
+priority = 6
+category = "standard"
+group = 25010
+draw = "AC(TRFCF,3);LS(SOLD,1,TRFCF)"
+
+[[entry]]
+class = "TSSRON"
+table = "PLAIN_BOUNDARIES"
+priority = 6
+category = "standard"
+group = 25010
+draw = "LS(DASH,2,TRFCD)"
+
+[[entry]]
+class = "TSELNE"
+table = "LINES"
+priority = 6
+category = "standard"
+group = 25010
+draw = "LS(SOLD,4,TRFCF)"
+
+[[entry]]
+class = "TSSBND"
+table = "LINES"
+priority = 6
+category = "standard"
+group = 25010
+draw = "LS(DASH,4,TRFCF)"
+
+[[entry]]
+class = "RADLNE"
+table = "LINES"
+priority = 6
+category = "standard"
+group = 25030
+draw = "LS(DASH,1,TRFCF)"
+
+[[entry]]
+class = "RADRNG"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 35010
+draw = "LS(DASH,1,TRFCF)"
+
+[[entry]]
+class = "RDOCAL"
+table = "LINES"
+priority = 6
+category = "standard"
+group = 25060
+draw = "LS(DASH,1,TRFCF)"
+
+[[entry]]
+class = "RDOCAL"
+table = "PAPER_CHART"
+priority = 6
+category = "standard"
+group = 25060
+draw = "SY(RDOCAL02)"
+
+[[entry]]
+class = "RDOCAL"
+table = "SIMPLIFIED"
+priority = 6
+category = "standard"
+group = 25060
+draw = "SY(RDOCAL02)"
+
+[[entry]]
+class = "FERYRT"
+table = "PLAIN_BOUNDARIES"
+priority = 5
+category = "other"
+group = 32050
+draw = "LS(DASH,2,CHMGD)"
+
+[[entry]]
+class = "FERYRT"
+table = "LINES"
+priority = 5
+category = "other"
+group = 32050
+draw = "LS(DASH,2,CHMGD)"
+
+[[entry]]
+class = "PILBOP"
+table = "PLAIN_BOUNDARIES"
+priority = 6
+category = "standard"
+group = 28010
+draw = "LS(DASH,2,TRFCF);SY(PILBOP02)"
+
+[[entry]]
+class = "PILBOP"
+table = "PAPER_CHART"
+priority = 6
+category = "standard"
+group = 28010
+draw = "SY(PILBOP02)"
+
+[[entry]]
+class = "PILBOP"
+table = "SIMPLIFIED"
+priority = 6
+category = "standard"
+group = 28010
+draw = "SY(PILBOP02)"
+
+[[entry]]
+class = "SUBTLN"
+table = "PLAIN_BOUNDARIES"
+priority = 6
+category = "standard"
+group = 26040
+draw = "LS(DASH,2,CHMGF)"
+
+[[entry]]
+class = "CTSARE"
+table = "PLAIN_BOUNDARIES"
+priority = 6
+category = "standard"
+group = 26050
+draw = "LS(DASH,2,CHMGF);SY(INFARE51)"
+
+[[entry]]
+class = "CTSARE"
+table = "PAPER_CHART"
+priority = 6
+category = "standard"
+group = 26050
+draw = "SY(INFARE51)"
+
+[[entry]]
+class = "CTSARE"
+table = "SIMPLIFIED"
+priority = 6
+category = "standard"
+group = 26050
+draw = "SY(INFARE51)"
+
+[[entry]]
+class = "ICNARE"
+table = "PLAIN_BOUNDARIES"
+priority = 6
+category = "standard"
+group = 26040
+draw = "LS(DASH,2,CHMGF);SY(INFARE51)"
+
+[[entry]]
+class = "ICNARE"
+table = "PAPER_CHART"
+priority = 6
+category = "standard"
+group = 26040
+draw = "SY(INFARE51)"
+
+[[entry]]
+class = "ICNARE"
+table = "SIMPLIFIED"
+priority = 6
+category = "standard"
+group = 26040
+draw = "SY(INFARE51)"
+
+[[entry]]
+class = "SPLARE"
+table = "PLAIN_BOUNDARIES"
+priority = 6
+category = "standard"
+group = 26040
+draw = "LS(DASH,2,CHMGF);SY(INFARE51)"
+
+[[entry]]
+class = "SPLARE"
+table = "PAPER_CHART"
+priority = 6
+category = "standard"
+group = 26040
+draw = "SY(INFARE51)"
+
+[[entry]]
+class = "SPLARE"
+table = "SIMPLIFIED"
+priority = 6
+category = "standard"
+group = 26040
+draw = "SY(INFARE51)"
+
+[[entry]]
+class = "OSPARE"
+table = "PLAIN_BOUNDARIES"
+priority = 6
+category = "standard"
+group = 26040
+draw = "LS(DASH,2,CHMGF)"
+
+[[entry]]
+class = "MIPARE"
+table = "PAPER_CHART"
+priority = 6
+category = "standard"
+group = 26040
+draw = "SY(INFARE51)"
+
+[[entry]]
+class = "MIPARE"
+table = "SIMPLIFIED"
+priority = 6
+category = "standard"
+group = 26040
+draw = "SY(INFARE51)"
+
+[[entry]]
+class = "PIPARE"
+table = "PAPER_CHART"
+priority = 6
+category = "standard"
+group = 26250
+draw = "SY(INFARE51)"
+
+[[entry]]
+class = "PIPARE"
+table = "SIMPLIFIED"
+priority = 6
+category = "standard"
+group = 26250
+draw = "SY(INFARE51)"
+
+[[entry]]
+class = "ACHBRT"
+table = "PLAIN_BOUNDARIES"
+priority = 6
+category = "standard"
+group = 26220
+draw = "LS(DASH,2,CHMGF);SY(ACHBRT07)"
+
+[[entry]]
+class = "SWPARE"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "standard"
+group = 23030
+draw = "LS(DASH,2,CHGRF);TX(DRVAL1,1,2,3,'15110',0,0,CHBLK,27)"
+
+[[entry]]
+class = "OFSPLF"
+table = "PLAIN_BOUNDARIES"
+priority = 5
+category = "base"
+group = 12210
+draw = "AC(CHBRN);LS(SOLD,2,CHBLK);SY(OFSPLF01)"
+
+[[entry]]
+class = "OILBAR"
+table = "LINES"
+priority = 5
+category = "standard"
+group = 22020
+draw = "LS(DASH,2,CHBLK)"
+
+[[entry]]
+class = "FSHFAC"
+table = "PLAIN_BOUNDARIES"
+priority = 5
+category = "standard"
+group = 26210
+draw = "LS(DASH,1,CHGRD);SY(FSHFAC02)"
+
+[[entry]]
+class = "FSHFAC"
+table = "LINES"
+priority = 5
+category = "standard"
+group = 26210
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "FSHFAC"
+table = "PAPER_CHART"
+priority = 5
+category = "standard"
+group = 26210
+draw = "SY(FSHFAC02)"
+
+[[entry]]
+class = "FSHFAC"
+table = "SIMPLIFIED"
+priority = 5
+category = "standard"
+group = 26210
+draw = "SY(FSHFAC02)"
+
+[[entry]]
+class = "SNDWAV"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "standard"
+group = 24010
+draw = "LS(DASH,1,CHGRD);SY(SNDWAV02)"
+
+[[entry]]
+class = "SNDWAV"
+table = "LINES"
+priority = 4
+category = "standard"
+group = 24010
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "SNDWAV"
+table = "PAPER_CHART"
+priority = 4
+category = "standard"
+group = 24010
+draw = "SY(SNDWAV02)"
+
+[[entry]]
+class = "SNDWAV"
+table = "SIMPLIFIED"
+priority = 4
+category = "standard"
+group = 24010
+draw = "SY(SNDWAV02)"
+
+[[entry]]
+class = "RAPIDS"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 32050
+draw = "LS(SOLD,1,CHGRD)"
+
+[[entry]]
+class = "RAPIDS"
+table = "LINES"
+priority = 4
+category = "other"
+group = 32050
+draw = "LS(SOLD,1,CHGRD)"
+
+[[entry]]
+class = "RAPIDS"
+table = "PAPER_CHART"
+priority = 4
+category = "other"
+group = 32050
+draw = "SY(WATTUR02)"
+
+[[entry]]
+class = "RAPIDS"
+table = "SIMPLIFIED"
+priority = 4
+category = "other"
+group = 32050
+draw = "SY(WATTUR02)"
+
+[[entry]]
+class = "WATTUR"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 33040
+draw = "LS(DASH,1,CHGRD);SY(WATTUR02)"
+
+[[entry]]
+class = "WATTUR"
+table = "LINES"
+priority = 4
+category = "other"
+group = 33040
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "LOCMAG"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 31080
+draw = "LS(DASH,1,CHMGF);SY(LOCMAG01)"
+
+[[entry]]
+class = "LOCMAG"
+table = "LINES"
+priority = 4
+category = "other"
+group = 31080
+draw = "LS(DASH,1,CHMGF)"
+
+[[entry]]
+class = "LOCMAG"
+table = "PAPER_CHART"
+priority = 4
+category = "other"
+group = 31080
+draw = "SY(LOCMAG01)"
+
+[[entry]]
+class = "LOCMAG"
+table = "SIMPLIFIED"
+priority = 4
+category = "other"
+group = 31080
+draw = "SY(LOCMAG01)"
+
+[[entry]]
+class = "MAGVAR"
+table = "LINES"
+priority = 4
+category = "other"
+group = 31080
+draw = "LS(DASH,1,CHMGF)"
+
+[[entry]]
+class = "MARCUL"
+table = "LINES"
+priority = 4
+category = "standard"
+group = 26210
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "LITFLT"
+table = "PAPER_CHART"
+priority = 8
+category = "base"
+group = 17010
+draw = "SY(LITFLT02)"
+
+[[entry]]
+class = "LITFLT"
+table = "SIMPLIFIED"
+priority = 8
+category = "base"
+group = 17010
+draw = "SY(LITFLT02)"
+
+[[entry]]
+class = "LITVES"
+table = "PAPER_CHART"
+priority = 8
+category = "base"
+group = 17010
+draw = "SY(LITVES02)"
+
+[[entry]]
+class = "LITVES"
+table = "SIMPLIFIED"
+priority = 8
+category = "base"
+group = 17010
+draw = "SY(LITVES02)"
+
+[[entry]]
+class = "RADRFL"
+table = "PAPER_CHART"
+priority = 6
+category = "other"
+group = 27230
+draw = "SY(RADRFL03)"
+
+[[entry]]
+class = "RADRFL"
+table = "SIMPLIFIED"
+priority = 6
+category = "other"
+group = 27230
+draw = "SY(RADRFL03)"
+
+[[entry]]
+class = "RADSTA"
+table = "PAPER_CHART"
+priority = 6
+category = "other"
+group = 38010
+draw = "SY(RDOSTA02)"
+
+[[entry]]
+class = "RADSTA"
+table = "SIMPLIFIED"
+priority = 6
+category = "other"
+group = 38010
+draw = "SY(RDOSTA02)"
+
+[[entry]]
+class = "RSCSTA"
+table = "PAPER_CHART"
+priority = 6
+category = "other"
+group = 38030
+draw = "SY(RSCSTA02)"
+
+[[entry]]
+class = "RSCSTA"
+table = "SIMPLIFIED"
+priority = 6
+category = "other"
+group = 38030
+draw = "SY(RSCSTA02)"
+
+[[entry]]
+class = "SISTAT"
+table = "PAPER_CHART"
+priority = 6
+category = "other"
+group = 28020
+draw = "SY(SISTAT02)"
+
+[[entry]]
+class = "SISTAT"
+table = "SIMPLIFIED"
+priority = 6
+category = "other"
+group = 28020
+draw = "SY(SISTAT02)"
+
+[[entry]]
+class = "BERTHS"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 32440
+draw = "LS(SOLD,1,CHGRD);TX(OBJNAM,1,2,3,'15110',0,0,CHBLK,29)"
+
+[[entry]]
+class = "BERTHS"
+table = "LINES"
+priority = 4
+category = "other"
+group = 32440
+draw = "LS(SOLD,1,CHGRD)"
+
+[[entry]]
+class = "CAUSWY"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "standard"
+group = 22010
+draw = "AC(CHBRN);LS(SOLD,1,CSTLN)"
+
+[[entry]]
+class = "CAUSWY"
+table = "LINES"
+priority = 4
+category = "standard"
+group = 22010
+draw = "LS(SOLD,2,CSTLN)"
+
+[[entry]]
+class = "CONVYR"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 32250
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "CONVYR"
+table = "LINES"
+priority = 4
+category = "other"
+group = 32250
+draw = "LS(DASH,2,CHGRD)"
+
+[[entry]]
+class = "CRANES"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 32440
+draw = "LS(SOLD,1,CHGRD);SY(CRANES01)"
+
+[[entry]]
+class = "CRANES"
+table = "PAPER_CHART"
+priority = 4
+category = "other"
+group = 32440
+draw = "SY(CRANES01)"
+
+[[entry]]
+class = "CRANES"
+table = "SIMPLIFIED"
+priority = 4
+category = "other"
+group = 32440
+draw = "SY(CRANES01)"
+
+[[entry]]
+class = "DAMCON"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "standard"
+group = 22010
+draw = "AC(CHBRN);LS(SOLD,2,CSTLN)"
+
+[[entry]]
+class = "DOCARE"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 32440
+draw = "AC(DEPVS);LS(SOLD,1,CHGRD)"
+
+[[entry]]
+class = "DRYDOC"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "standard"
+group = 22010
+draw = "AC(CHBRN);LS(SOLD,1,CSTLN)"
+
+[[entry]]
+class = "DYKCON"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "standard"
+group = 22010
+draw = "AC(CHBRN);LS(SOLD,1,CSTLN)"
+
+[[entry]]
+class = "FLODOC"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "standard"
+group = 22010
+draw = "AC(CHBRN);LS(SOLD,2,CHBLK)"
+
+[[entry]]
+class = "FLODOC"
+table = "LINES"
+priority = 4
+category = "standard"
+group = 22010
+draw = "LS(SOLD,2,CHBLK)"
+
+[[entry]]
+class = "FORSTC"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 32220
+draw = "LS(SOLD,1,LANDF);SY(FORSTC01)"
+
+[[entry]]
+class = "FORSTC"
+table = "LINES"
+priority = 4
+category = "other"
+group = 32220
+draw = "LS(SOLD,2,LANDF)"
+
+[[entry]]
+class = "FORSTC"
+table = "PAPER_CHART"
+priority = 4
+category = "other"
+group = 32220
+draw = "SY(FORSTC01)"
+
+[[entry]]
+class = "FORSTC"
+table = "SIMPLIFIED"
+priority = 4
+category = "other"
+group = 32220
+draw = "SY(FORSTC01)"
+
+[[entry]]
+class = "GATCON"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "standard"
+group = 22010
+draw = "AC(CHBRN);LS(SOLD,2,CHBLK)"
+
+[[entry]]
+class = "GATCON"
+table = "LINES"
+priority = 4
+category = "standard"
+group = 22010
+draw = "LS(SOLD,2,CHBLK)"
+
+[[entry]]
+class = "GATCON"
+table = "PAPER_CHART"
+priority = 4
+category = "standard"
+group = 22010
+draw = "SY(GATCON03)"
+
+[[entry]]
+class = "GATCON"
+table = "SIMPLIFIED"
+priority = 4
+category = "standard"
+group = 22010
+draw = "SY(GATCON03)"
+
+[[entry]]
+class = "GRIDRN"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 32440
+draw = "LS(SOLD,1,CHBLK)"
+
+[[entry]]
+class = "HRBFAC"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 32410
+draw = "LS(SOLD,1,CHGRD)"
+
+[[entry]]
+class = "HULKES"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "standard"
+group = 22010
+draw = "AC(CHBRN);LS(SOLD,2,CSTLN)"
+
+[[entry]]
+class = "HULKES"
+table = "PAPER_CHART"
+priority = 4
+category = "standard"
+group = 22010
+draw = "SY(HULKES01)"
+
+[[entry]]
+class = "HULKES"
+table = "SIMPLIFIED"
+priority = 4
+category = "standard"
+group = 22010
+draw = "SY(HULKES01)"
+
+[[entry]]
+class = "LOGPON"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 32410
+draw = "LS(DASH,1,CHBLK)"
+
+[[entry]]
+class = "LOGPON"
+table = "PAPER_CHART"
+priority = 4
+category = "other"
+group = 32410
+draw = "SY(POSGEN04)"
+
+[[entry]]
+class = "LOGPON"
+table = "SIMPLIFIED"
+priority = 4
+category = "other"
+group = 32410
+draw = "SY(POSGEN04)"
+
+[[entry]]
+class = "LOKBSN"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 32440
+draw = "AC(DEPVS);LS(SOLD,1,CHBLK)"
+
+[[entry]]
+class = "MORFAC"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "standard"
+group = 22220
+draw = "AC(CHBRN);LS(SOLD,1,CSTLN)"
+
+[[entry]]
+class = "MORFAC"
+table = "LINES"
+priority = 4
+category = "standard"
+group = 22220
+draw = "LS(SOLD,1,CHBLK)"
+
+[[entry]]
+class = "SMCFAC"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 32410
+draw = "LS(SOLD,1,CHGRD);SY(SMCFAC02)"
+
+[[entry]]
+class = "CHKPNT"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 32410
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "PRDARE"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 32270
+draw = "LS(DASH,1,CHBLK)"
+
+[[entry]]
+class = "PRDARE"
+table = "PAPER_CHART"
+priority = 4
+category = "other"
+group = 32270
+draw = "SY(POSGEN04)"
+
+[[entry]]
+class = "PRDARE"
+table = "SIMPLIFIED"
+priority = 4
+category = "other"
+group = 32270
+draw = "SY(POSGEN04)"
+
+[[entry]]
+class = "TUNNEL"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 32250
+draw = "LS(DASH,1,CHBLK)"
+
+[[entry]]
+class = "TUNNEL"
+table = "LINES"
+priority = 4
+category = "other"
+group = 32250
+draw = "LS(DASH,1,CHBLK)"
+
+[[entry]]
+class = "PIPSOL"
+table = "PAPER_CHART"
+priority = 4
+category = "other"
+group = 34070
+draw = "SY(POSGEN04)"
+
+[[entry]]
+class = "PIPSOL"
+table = "SIMPLIFIED"
+priority = 4
+category = "other"
+group = 34070
+draw = "SY(POSGEN04)"
+
+[[entry]]
+class = "BRIDGE"
+table = "PAPER_CHART"
+priority = 4
+category = "standard"
+group = 22010
+draw = "SY(POSGEN04)"
+
+[[entry]]
+class = "BRIDGE"
+table = "SIMPLIFIED"
+priority = 4
+category = "standard"
+group = 22010
+draw = "SY(POSGEN04)"
+
+[[entry]]
+class = "AIRARE"
+table = "PAPER_CHART"
+priority = 4
+category = "other"
+group = 32240
+draw = "SY(AIRARE02)"
+
+[[entry]]
+class = "AIRARE"
+table = "SIMPLIFIED"
+priority = 4
+category = "other"
+group = 32240
+draw = "SY(AIRARE02)"
+
+[[entry]]
+class = "RUNWAY"
+table = "LINES"
+priority = 4
+category = "other"
+group = 32240
+draw = "LS(SOLD,3,CHGRD)"
+
+[[entry]]
+class = "RAILWY"
+table = "LINES"
+priority = 4
+category = "other"
+group = 32250
+draw = "LS(SOLD,1,LANDF)"
+
+[[entry]]
+class = "ROADWY"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 32250
+draw = "LS(SOLD,1,LANDF)"
+
+[[entry]]
+class = "ROADWY"
+table = "LINES"
+priority = 4
+category = "other"
+group = 32250
+draw = "LS(SOLD,1,LANDF)"
+
+[[entry]]
+class = "LNDELV"
+table = "LINES"
+priority = 4
+category = "other"
+group = 32010
+draw = "LS(SOLD,1,CHBRN);TX(ELEVAT,1,1,2,'15110',1,0,CHBLK,28)"
+
+[[entry]]
+class = "LNDMRK"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 32220
+draw = "LS(SOLD,1,LANDF)"
+
+[[entry]]
+class = "LNDMRK"
+table = "LINES"
+priority = 4
+category = "other"
+group = 32220
+draw = "LS(SOLD,2,LANDF)"
+
+[[entry]]
+class = "SLOGRD"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 32010
+draw = "LS(DASH,1,LANDF)"
+
+[[entry]]
+class = "VEGATN"
+table = "LINES"
+priority = 4
+category = "other"
+group = 32030
+draw = "LS(SOLD,1,LANDF)"
+
+[[entry]]
+class = "WATFAL"
+table = "LINES"
+priority = 4
+category = "other"
+group = 32050
+draw = "LS(SOLD,1,CHBLK)"
+
+[[entry]]
+class = "WATFAL"
+table = "PAPER_CHART"
+priority = 4
+category = "other"
+group = 32050
+draw = "SY(POSGEN04)"
+
+[[entry]]
+class = "WATFAL"
+table = "SIMPLIFIED"
+priority = 4
+category = "other"
+group = 32050
+draw = "SY(POSGEN04)"
+
+[[entry]]
+class = "SPRING"
+table = "PAPER_CHART"
+priority = 4
+category = "other"
+group = 32050
+draw = "SY(SPRING02)"
+
+[[entry]]
+class = "SPRING"
+table = "SIMPLIFIED"
+priority = 4
+category = "other"
+group = 32050
+draw = "SY(SPRING02)"
+
+[[entry]]
+class = "CTRPNT"
+table = "PAPER_CHART"
+priority = 4
+category = "other"
+group = 32300
+draw = "SY(POSGEN04)"
+
+[[entry]]
+class = "CTRPNT"
+table = "SIMPLIFIED"
+priority = 4
+category = "other"
+group = 32300
+draw = "SY(POSGEN04)"
+
+[[entry]]
+class = "CUSZNE"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 36050
+draw = "LS(DASH,2,CHGRD)"
+
+[[entry]]
+class = "FRPARE"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 36020
+draw = "LS(DASH,1,CHMGD)"
+
+[[entry]]
+class = "FSHGRD"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 36050
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "FSHZNE"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 36050
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "HRBARE"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 36020
+draw = "LS(DASH,2,CHMGD)"
+
+[[entry]]
+class = "STSLNE"
+table = "LINES"
+priority = 3
+category = "other"
+group = 36030
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "SEAARE"
+table = "PAPER_CHART"
+priority = 3
+category = "other"
+group = 36020
+draw = "TX(OBJNAM,1,2,3,'15110',0,0,CHBLK,29)"
+
+[[entry]]
+class = "SEAARE"
+table = "SIMPLIFIED"
+priority = 3
+category = "other"
+group = 36020
+draw = "TX(OBJNAM,1,2,3,'15110',0,0,CHBLK,29)"
+
+[[entry]]
+class = "DEPARE"
+table = "LINES"
+priority = 3
+category = "base"
+group = 13030
+draw = "LS(SOLD,1,DEPCN)"
+
+[[entry]]
+class = "SBDARE"
+table = "LINES"
+priority = 4
+category = "other"
+group = 34010
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "TIDEWY"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 33060
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "TIDEWY"
+table = "LINES"
+priority = 4
+category = "other"
+group = 33060
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "NEWOBJ"
+table = "PLAIN_BOUNDARIES"
+priority = 6
+category = "standard"
+group = 21010
+draw = "CS(SYMINS02)"
+
+[[entry]]
+class = "NEWOBJ"
+table = "LINES"
+priority = 6
+category = "standard"
+group = 21010
+draw = "CS(SYMINS02)"
+
+[[entry]]
+class = "TS_FEB"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 33060
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "TS_FEB"
+table = "PAPER_CHART"
+priority = 3
+category = "other"
+group = 33060
+draw = "SY(CURENT01)"
+
+[[entry]]
+class = "TS_FEB"
+table = "SIMPLIFIED"
+priority = 3
+category = "other"
+group = 33060
+draw = "SY(CURENT01)"
+
+[[entry]]
+class = "TS_PAD"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 33060
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "TS_PAD"
+table = "PAPER_CHART"
+priority = 3
+category = "other"
+group = 33060
+draw = "SY(CURENT01)"
+
+[[entry]]
+class = "TS_PAD"
+table = "SIMPLIFIED"
+priority = 3
+category = "other"
+group = 33060
+draw = "SY(CURENT01)"
+
+[[entry]]
+class = "TS_PNH"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 33060
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "TS_PNH"
+table = "PAPER_CHART"
+priority = 3
+category = "other"
+group = 33060
+draw = "SY(CURENT01)"
+
+[[entry]]
+class = "TS_PNH"
+table = "SIMPLIFIED"
+priority = 3
+category = "other"
+group = 33060
+draw = "SY(CURENT01)"
+
+[[entry]]
+class = "TS_PRH"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 33060
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "TS_PRH"
+table = "PAPER_CHART"
+priority = 3
+category = "other"
+group = 33060
+draw = "SY(CURENT01)"
+
+[[entry]]
+class = "TS_PRH"
+table = "SIMPLIFIED"
+priority = 3
+category = "other"
+group = 33060
+draw = "SY(CURENT01)"
+
+[[entry]]
+class = "TS_TIS"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 33060
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "TS_TIS"
+table = "PAPER_CHART"
+priority = 3
+category = "other"
+group = 33060
+draw = "SY(CURENT01)"
+
+[[entry]]
+class = "TS_TIS"
+table = "SIMPLIFIED"
+priority = 3
+category = "other"
+group = 33060
+draw = "SY(CURENT01)"
+
+[[entry]]
+class = "T_HMON"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 33060
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "T_HMON"
+table = "PAPER_CHART"
+priority = 3
+category = "other"
+group = 33060
+draw = "SY(TIDEHT01)"
+
+[[entry]]
+class = "T_HMON"
+table = "SIMPLIFIED"
+priority = 3
+category = "other"
+group = 33060
+draw = "SY(TIDEHT01)"
+
+[[entry]]
+class = "T_NHMN"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 33060
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "T_NHMN"
+table = "PAPER_CHART"
+priority = 3
+category = "other"
+group = 33060
+draw = "SY(TIDEHT01)"
+
+[[entry]]
+class = "T_NHMN"
+table = "SIMPLIFIED"
+priority = 3
+category = "other"
+group = 33060
+draw = "SY(TIDEHT01)"
+
+[[entry]]
+class = "T_TIMS"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 33060
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "T_TIMS"
+table = "PAPER_CHART"
+priority = 3
+category = "other"
+group = 33060
+draw = "SY(TIDEHT01)"
+
+[[entry]]
+class = "T_TIMS"
+table = "SIMPLIFIED"
+priority = 3
+category = "other"
+group = 33060
+draw = "SY(TIDEHT01)"
+
+[[entry]]
+class = "M_ACCY"
+table = "PLAIN_BOUNDARIES"
+priority = 1
+category = "other"
+group = 31010
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "M_CSCL"
+table = "PLAIN_BOUNDARIES"
+priority = 1
+category = "other"
+group = 31010
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "M_PROD"
+table = "PLAIN_BOUNDARIES"
+priority = 1
+category = "other"
+group = 31010
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "M_SDAT"
+table = "PLAIN_BOUNDARIES"
+priority = 1
+category = "other"
+group = 31010
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "M_VDAT"
+table = "PLAIN_BOUNDARIES"
+priority = 1
+category = "other"
+group = 31010
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "M_NPUB"
+table = "PAPER_CHART"
+priority = 3
+category = "other"
+group = 31020
+draw = "SY(INFARE51)"
+
+[[entry]]
+class = "M_NPUB"
+table = "SIMPLIFIED"
+priority = 3
+category = "other"
+group = 31020
+draw = "SY(INFARE51)"
+
+[[entry]]
+class = "$AREAS"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 31010
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "$LINES"
+table = "LINES"
+priority = 3
+category = "other"
+group = 31010
+draw = "LS(SOLD,1,CHBLK)"
+
+[[entry]]
+class = "$CSYMB"
+table = "PAPER_CHART"
+priority = 3
+category = "other"
+group = 31010
+draw = "SY(POSGEN04)"
+
+[[entry]]
+class = "$CSYMB"
+table = "SIMPLIFIED"
+priority = 3
+category = "other"
+group = 31010
+draw = "SY(POSGEN04)"

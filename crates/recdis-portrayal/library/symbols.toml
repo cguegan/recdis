@@ -280,3 +280,116 @@ draw = "SPA;SW1;PU-200,0;PD-100,-80,100,80,200,0"
 pivot = [0, 0]
 colours = "ACHGRD"
 draw = "SPA;SW1;PU0,0;CI50"
+
+# ---- Symbols for classes added from the S-64 test data sets ----
+# Sizes, pivots and colours from the S-52 symbol catalogue; shapes drawn
+# for Recdis.
+
+# Airport as a point: a ring with an aircraft cross.
+[symbol.AIRARE02]
+pivot = [398, 398]
+colours = "ALANDF"
+draw = "SPA;SW1;PU398,398;CI300;PU398,170;PD398,630;PU170,380;PD626,380;PU300,590;PD496,590"
+
+# Cranes: a mast with a jib and a hook.
+[symbol.CRANES01]
+pivot = [250, 450]
+colours = "ALANDF"
+draw = "SPA;SW1;PU150,450;PD350,450;PU250,450;PD250,50,580,50;PU560,50;PD560,230"
+
+# Fortified structure: a square within a square.
+[symbol.FORSTC01]
+pivot = [200, 200]
+colours = "ALANDF"
+draw = "SPA;SW1;PU40,40;PD360,40,360,360,40,360,40,40;PU130,130;PD270,130,270,270,130,270,130,130"
+
+# Fish trap or weir: a funnel with its leader.
+[symbol.FSHFAC02]
+pivot = [280, 215]
+colours = "ACHGRD"
+draw = "SPA;SW1;PU20,30;PD280,215,20,400;PU280,215;PD500,215"
+
+# Navigable lock gate: two gates with the way between them.
+[symbol.GATCON03]
+pivot = [350, 350]
+colours = "ATRFCD"
+draw = "SPA;SW2;PU150,100;PD150,600;PU550,100;PD550,600;SW1;PU150,350;PD550,350"
+
+# Hulk: a hull outline.
+[symbol.HULKES01]
+pivot = [254, 141]
+colours = "ACSTLN"
+draw = "SPA;SW1;PU20,40;PD468,40,380,230,108,230,20,40"
+
+# Light float, simplified: a filled low hull.
+[symbol.LITFLT02]
+pivot = [307, 112]
+colours = "ACHBLK"
+draw = "SPA;PU0,40;PM0;PD613,40,520,224,93,224;PM2;FP"
+
+# Light vessel, simplified: a filled hull with a mast.
+[symbol.LITVES02]
+pivot = [372, 182]
+colours = "ACHBLK"
+draw = "SPA;PU0,180;PM0;PD745,180,640,364,105,364;PM2;FP;SW1;PU372,180;PD372,0"
+
+# Magnetic anomaly: an upright arrow.
+[symbol.LOCMAG01]
+pivot = [114, 469]
+colours = "ACHMGD"
+draw = "SPA;SW1;PU114,0;PD114,933;PU40,130;PD114,0,180,130"
+
+# Pilot boarding place: a ring with a flag.
+[symbol.PILBOP02]
+pivot = [259, 269]
+colours = "ACHMGD"
+draw = "SPA;SW1;PU259,269;CI250;PU190,420;PD190,130,340,130,340,270,190,270"
+
+# Radar reflector: a diamond with its diagonal.
+[symbol.RADRFL03]
+pivot = [304, 305]
+colours = "ACHMGD"
+draw = "SPA;SW1;PU304,20;PD590,305,304,590,20,305,304,20;PU20,305;PD590,305"
+
+# Radio calling-in point, one direction: a ring with an arrow.
+[symbol.RDOCAL02]
+pivot = [218, 519]
+colours = "ATRFCD"
+draw = "SPA;SW1;PU218,519;CI200;PU218,319;PD218,10;PU100,130;PD218,10,336,130"
+
+# Rescue station: a cross in a box.
+[symbol.RSCSTA02]
+pivot = [251, 200]
+colours = "ACHBLK"
+draw = "SPA;SW1;PU20,20;PD480,20,480,380,20,380,20,20;PU250,60;PD250,340;PU80,200;PD420,200"
+
+# Sand waves: a wave line.
+[symbol.SNDWAV02]
+pivot = [580, 101]
+colours = "ACHGRD"
+draw = "SPA;SW1;PU0,150;PD150,30,300,150,450,30,600,150,750,30,900,150,1050,30,1179,150"
+
+# Spring: a ring on a stem.
+[symbol.SPRING02]
+pivot = [150, 350]
+colours = "ACHGRD"
+draw = "SPA;SW1;PU150,100;CI90;PU150,190;PD150,350"
+
+# Tide height information: a level line with arrow heads.
+[symbol.TIDEHT01]
+pivot = [396, 169]
+colours = "ACHGRD"
+draw = "SPA;SW1;PU20,169;PD864,169;PU120,60;PD20,169,120,280;PU764,60;PD864,169,764,280"
+
+# New object (a class S-57 does not define) without its own symbology: a
+# ring with a question mark's dot and bar.
+[symbol.NEWOBJ01]
+pivot = [300, 300]
+colours = "ACHMGD"
+draw = "SPA;SW1;PU300,300;CI270;PU300,120;PD300,340;PU300,440;CI30"
+
+# Berth number: a ring for the berth's name.
+[symbol.BRTHNO01]
+pivot = [350, 350]
+colours = "ACHMGD"
+draw = "SPA;SW1;PU350,350;CI330"

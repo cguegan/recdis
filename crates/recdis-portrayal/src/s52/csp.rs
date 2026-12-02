@@ -607,6 +607,38 @@ pub fn wrecks(f: &Feature, s: &MarinerSettings) -> Output {
     }
 }
 
+/// New objects (SYMINS02 in spirit): a feature of a class that S-57 does
+/// not define (NEWOBJ) carries its own symbology in SYMINS, in the S-52
+/// instruction language. Those instructions are drawn as given, apart from
+/// procedure calls, which a cell may not ask for. Without usable SYMINS the
+/// new-object symbol shows, with a dashed magenta line for lines and area
+/// boundaries.
+pub fn symins(f: &Feature) -> Output {
+    use recdis_model::feature::Primitive;
+    let given = f
+        .attribute("SYMINS")
+        .and_then(recdis_model::feature::AttributeValue::as_str)
+        .and_then(|s| Instruction::parse_all(s).ok())
+        .map(|v| {
+            v.into_iter()
+                .filter(|i| !matches!(i, Instruction::Conditional { .. }))
+                .collect::<Vec<_>>()
+        })
+        .filter(|v| !v.is_empty());
+    let instructions = given.unwrap_or_else(|| {
+        let line = || Instruction::parse("LS(DASH,2,CHMGD)").expect("line");
+        match f.primitive {
+            Primitive::Line => vec![line()],
+            Primitive::Area => vec![line(), sy("NEWOBJ01", None)],
+            _ => vec![sy("NEWOBJ01", None)],
+        }
+    });
+    Output {
+        instructions,
+        category: None,
+    }
+}
+
 /// Runs a procedure by name. Unknown procedures give no instructions; the
 /// caller then draws the feature as unknown.
 pub fn run(name: &str, f: &Feature, s: &MarinerSettings, ctx: &CellContext) -> Option<Output> {
@@ -636,6 +668,7 @@ pub fn run(name: &str, f: &Feature, s: &MarinerSettings, ctx: &CellContext) -> O
         "R_TOPMAR01" => topmark(f, ctx),
         "R_DAYMAR01" => daymark(f, ctx),
         "R_RESARE01" => restricted(f),
+        "SYMINS02" => symins(f),
         _ => match name.get(..6)? {
             "DEPARE" => depare(f, s),
             "DEPCNT" => depcnt(f, ctx),
@@ -647,6 +680,34 @@ pub fn run(name: &str, f: &Feature, s: &MarinerSettings, ctx: &CellContext) -> O
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn new_objects_draw_their_own_symbology() {
+        use recdis_model::feature::{Attribute, AttributeValue, Primitive};
+        let mut f = Feature {
+            id: None,
+            class: "NEWOBJ".into(),
+            primitive: Primitive::Point,
+            skin_of_earth: false,
+            attributes: vec![Attribute {
+                code: "SYMINS".into(),
+                value: AttributeValue::Text(
+                    "SY(BRTHNO01);CS(LIGHTS06);TE('%s','OBJNAM',2,1,2,'15110',4,-1,CHMGD,29)"
+                        .into(),
+                ),
+            }],
+            geometry: recdis_model::geometry::Geometry::None,
+            relations: Vec::new(),
+            boundary: None,
+        };
+        let out = symins(&f).instructions;
+        // The procedure call is left out.
+        assert_eq!(out.len(), 2);
+        assert!(matches!(&out[0], Instruction::Symbol { name, .. } if name == "BRTHNO01"));
+        f.attributes.clear();
+        let out = symins(&f).instructions;
+        assert!(matches!(&out[0], Instruction::Symbol { name, .. } if name == "NEWOBJ01"));
+    }
 
     fn colour(v: &[Instruction]) -> &str {
         match &v[0] {
