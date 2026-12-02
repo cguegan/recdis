@@ -1,0 +1,83 @@
+# Recdis open area patterns and complex line styles.
+#
+# Patterns are drawn by the renderer as hatching or dots, their spacing
+# and width in millimetres on the screen. Complex lines are drawn with the
+# simple lines (LS) given here; an official library's own line styles,
+# with symbols along the line, replace them when loaded.
+#
+# Names follow S-52 so look-up entries and an official library agree;
+# the drawings are Recdis's own.
+
+# No data or unsurveyed: grey diagonal hatching.
+[pattern.NODATA03]
+kind = "diagonal"
+spacing = 5.0
+width = 0.25
+colour = "CHGRF"
+
+# Dredged area: sparse grey dots.
+[pattern.DRGARE01]
+kind = "dots"
+spacing = 4.0
+width = 0.5
+colour = "CHGRF"
+
+# Foul ground: grey cross-hatching.
+[pattern.FOULAR01]
+kind = "cross"
+spacing = 6.0
+width = 0.2
+colour = "CHGRD"
+
+# Fish farm or marine farm: grey dots.
+[pattern.MARCUL02]
+kind = "dots"
+spacing = 6.0
+width = 0.6
+colour = "CHGRD"
+
+# Vegetation on land: green dots.
+[pattern.VEGATN03]
+kind = "dots"
+spacing = 3.0
+width = 0.6
+colour = "CHGRN"
+
+# Ice: cross-hatching.
+[pattern.ICEARE04]
+kind = "cross"
+spacing = 5.0
+width = 0.25
+colour = "CHGRF"
+
+# Restricted area boundary.
+[line.RESARE51]
+draw = "LS(DASH,2,CHMGD)"
+
+# Anchorage boundary.
+[line.ACHARE51]
+draw = "LS(DASH,2,CHMGF)"
+
+# Caution area boundary.
+[line.CTNARE51]
+draw = "LS(DASH,2,TRFCF)"
+
+# Submarine cable area boundary.
+[line.CBLARE51]
+draw = "LS(DASH,2,CHMGD)"
+
+# Pipeline area boundary.
+[line.PIPARE51]
+draw = "LS(DASH,2,CHGRD)"
+
+# Navigation or fairway boundary.
+[line.NAVARE51]
+draw = "LS(DASH,1,CHGRF)"
+
+# Submarine cable.
+[line.CBLSUB06]
+draw = "LS(DASH,2,CHMGD)"
+
+# Overhead cable.
+[line.CBLOHD01]
+draw = "LS(DASH,3,CHGRD)"

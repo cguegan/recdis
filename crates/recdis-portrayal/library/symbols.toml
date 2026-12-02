@@ -221,3 +221,29 @@ draw = "SPA;SW1;PU150,-150;AA0,0,90;PU280,-280;AA0,0,90;PU410,-410;AA0,0,90"
 pivot = [300, 100]
 colours = "ACHGRD"
 draw = "SPA;SW1;PU0,50;PD100,0,200,50,300,100,400,50,500,0,600,50;PU0,150;PD100,100,200,150,300,200,400,150,500,100,600,150"
+
+# ---- Restricted areas: a symbol at the centre for the restriction.
+
+# Entry prohibited or restricted: a no-entry sign.
+[symbol.ENTRES51]
+pivot = [0, 0]
+colours = "ACHMGD"
+draw = "SPA;SW2;PU0,0;CI300;PU-190,0;PD190,0"
+
+# Anchoring prohibited or restricted: an anchor, crossed out.
+[symbol.ACHRES51]
+pivot = [0, 0]
+colours = "ACHMGD"
+draw = "SPA;SW1;PU0,-250;CI40;PU0,-210;PD0,250;PU-120,-120;PD120,-120;PU-190,120;PD-120,210,0,250,120,210,190,120;SW2;PU-300,-300;PD300,300;PU-300,300;PD300,-300"
+
+# Fishing or trawling prohibited or restricted: a fish, crossed out.
+[symbol.FSHRES51]
+pivot = [353, 202]
+colours = "ACHMGD"
+draw = "SPA;SW1;PU0,202;PD150,40,420,40,580,202,420,364,150,364,0,202;PU580,202;PD705,70,705,334,580,202;SW2;PU53,-98;PD653,502;PU53,502;PD653,-98"
+
+# Other restriction or information: an i in a ring.
+[symbol.INFARE51]
+pivot = [0, 0]
+colours = "ACHMGD"
+draw = "SPA;SW1;PU0,0;CI300;PU0,-150;PM0;CI40;PM2;FP;SW2;PU0,-50;PD0,180"

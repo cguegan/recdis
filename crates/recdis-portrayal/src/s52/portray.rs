@@ -215,6 +215,34 @@ impl Painter<'_> {
                     );
                 }
             }
+            Instruction::AreaPattern { name, .. } => {
+                if let (Geometry::Area(polys), Some(p)) = (&f.geometry, self.lib.patterns.get(name))
+                {
+                    let c = resolve(self.lib, &p.colour, 0);
+                    for poly in polys {
+                        self.push(
+                            priority,
+                            Rank::Area,
+                            c,
+                            sc,
+                            Shape::Pattern {
+                                area: poly.clone(),
+                                hatch: p.hatch,
+                            },
+                        );
+                    }
+                }
+            }
+            Instruction::ComplexLine { name } => {
+                // Drawn with the simple lines its style is made of; the
+                // symbols an official library sets along the line come
+                // later.
+                if let Some(style) = self.lib.line_styles.get(name) {
+                    for i in style.clone() {
+                        self.draw(f, priority, &i, sc);
+                    }
+                }
+            }
             Instruction::Symbol { name, rotation } => {
                 let pos = match &f.geometry {
                     Geometry::Point(p) => Some(*p),
@@ -463,7 +491,7 @@ mod tests {
         l.items
             .iter()
             .map(|i| match &i.shape {
-                Shape::Area(_) => 'a',
+                Shape::Area(_) | Shape::Pattern { .. } => 'a',
                 Shape::Line { width_mm, .. } if *width_mm > 0.5 => 'L',
                 Shape::Line { .. } => 'l',
                 Shape::Dot { .. } | Shape::Glyph { .. } => 'p',

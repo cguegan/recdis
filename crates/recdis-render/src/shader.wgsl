@@ -27,12 +27,18 @@ struct VertexIn {
     @location(4) scamin: f32,
     // Metres along the line, dash and gap in mm (gap 0: solid).
     @location(5) dash: vec3<f32>,
+    // Area pattern: kind (0 none, 1 diagonal, 2 cross, 3 dots), spacing
+    // and width in mm.
+    @location(6) hatch: vec3<f32>,
 };
 
 struct VertexOut {
     @builtin(position) clip: vec4<f32>,
     @location(0) colour: vec4<f32>,
     @location(1) dash: vec3<f32>,
+    @location(2) hatch: vec3<f32>,
+    // Position in screen millimetres, fixed to the chart.
+    @location(3) mm: vec2<f32>,
 };
 
 @vertex
@@ -48,11 +54,33 @@ fn vs_main(v: VertexIn) -> VertexOut {
     }
     out.colour = v.colour;
     out.dash = v.dash;
+    out.hatch = v.hatch;
+    out.mm = v.pos / u.metres_per_px / u.px_per_mm;
     return out;
 }
 
 @fragment
 fn fs_main(v: VertexOut) -> @location(0) vec4<f32> {
+    if (v.hatch.x > 0.5) {
+        // Area patterns, measured on the screen but fixed to the chart.
+        let s = v.hatch.y;
+        let w = v.hatch.z;
+        var on = false;
+        if (v.hatch.x < 2.5) {
+            let d1 = (v.mm.x + v.mm.y) * 0.70710678;
+            on = d1 - floor(d1 / s) * s < w;
+            if (v.hatch.x > 1.5) {
+                let d2 = (v.mm.x - v.mm.y) * 0.70710678;
+                on = on || (d2 - floor(d2 / s) * s < w);
+            }
+        } else {
+            let c = v.mm - floor(v.mm / s) * s - vec2<f32>(s * 0.5);
+            on = length(c) < w * 0.5;
+        }
+        if (!on) {
+            discard;
+        }
+    }
     if (v.dash.z > 0.0) {
         // Dashes measured on the screen, so they keep their size at every
         // scale: leave out the gaps.

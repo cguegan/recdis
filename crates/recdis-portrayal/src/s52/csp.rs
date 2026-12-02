@@ -301,6 +301,28 @@ pub fn daymark(f: &Feature, ctx: &CellContext) -> Output {
     }
 }
 
+/// Restricted areas (RESARE02 in spirit): a symbol at the centre for the
+/// strongest restriction in RESTRN: entry prohibited or restricted, then
+/// anchoring, then fishing or trawling; any other restriction gets the
+/// information symbol.
+pub fn restricted(f: &Feature) -> Output {
+    let r = codes(f, "RESTRN");
+    let any = |c: &[u16]| r.iter().any(|v| c.contains(v));
+    let name = if any(&[7, 8, 14]) {
+        "ENTRES51"
+    } else if any(&[1, 2]) {
+        "ACHRES51"
+    } else if any(&[3, 4, 5, 6]) {
+        "FSHRES51"
+    } else {
+        "INFARE51"
+    };
+    Output {
+        instructions: vec![sy(name, None)],
+        category: None,
+    }
+}
+
 /// A light description in the usual chart form, for example `Fl(2)R 10s`
 /// (after LITDSN01): character, group, colours, period.
 pub fn light_description(f: &Feature) -> String {
@@ -597,6 +619,7 @@ pub fn run(name: &str, f: &Feature, s: &MarinerSettings, ctx: &CellContext) -> O
         "R_SEABED" => seabed_text(f),
         "R_TOPMAR01" => topmark(f, ctx),
         "R_DAYMAR01" => daymark(f, ctx),
+        "R_RESARE01" => restricted(f),
         _ => match name.get(..6)? {
             "DEPARE" => depare(f, s),
             "DEPCNT" => depcnt(f, ctx),
@@ -796,6 +819,32 @@ mod tests {
         assert_eq!(name(&topmark(&top, &ctx)), "R_TOP_4_2_0");
         ctx.floating.insert(key(at));
         assert_eq!(name(&topmark(&top, &ctx)), "R_TOP_4_2_1");
+    }
+
+    #[test]
+    fn restriction_symbols() {
+        use recdis_model::feature::{Attribute, AttributeValue, Primitive};
+        let area = |restrn: Vec<Option<u16>>| Feature {
+            id: None,
+            class: "RESARE".into(),
+            primitive: Primitive::Area,
+            skin_of_earth: false,
+            attributes: vec![Attribute {
+                code: "RESTRN".into(),
+                value: AttributeValue::List(restrn),
+            }],
+            geometry: recdis_model::geometry::Geometry::None,
+            relations: Vec::new(),
+        };
+        let name = |f: &Feature| match &restricted(f).instructions[0] {
+            Instruction::Symbol { name, .. } => name.clone(),
+            o => format!("{o:?}"),
+        };
+        // Entry prohibited outranks anchoring prohibited.
+        assert_eq!(name(&area(vec![Some(1), Some(7)])), "ENTRES51");
+        assert_eq!(name(&area(vec![Some(1)])), "ACHRES51");
+        assert_eq!(name(&area(vec![Some(3)])), "FSHRES51");
+        assert_eq!(name(&area(vec![Some(27)])), "INFARE51");
     }
 
     #[test]

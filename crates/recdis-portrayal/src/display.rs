@@ -142,6 +142,14 @@ pub enum Shape {
         /// Shapes.
         glyph: Arc<Glyph>,
     },
+    /// An area filled with a pattern (hatching or dots) in one colour, its
+    /// spacing kept in millimetres on the screen.
+    Pattern {
+        /// The area.
+        area: Polygon,
+        /// The pattern.
+        hatch: Hatch,
+    },
     /// A filled dot of a given diameter in millimetres on the screen.
     Dot {
         /// Centre.
@@ -173,6 +181,28 @@ impl Dash {
         on_mm: 0.6,
         off_mm: 1.2,
     };
+}
+
+/// What an area pattern draws.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HatchKind {
+    /// Lines rising to the right at 45 degrees.
+    Diagonal,
+    /// Diagonal lines both ways.
+    Cross,
+    /// Dots on a square grid.
+    Dots,
+}
+
+/// An area pattern in millimetres on the screen.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Hatch {
+    /// What it draws.
+    pub kind: HatchKind,
+    /// Distance between lines or dots, mm.
+    pub spacing_mm: f32,
+    /// Line width or dot diameter, mm.
+    pub width_mm: f32,
 }
 
 /// One thing to draw.
