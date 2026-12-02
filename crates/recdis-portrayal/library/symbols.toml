@@ -79,3 +79,145 @@ draw = "SPA;SW2;PU-90,-130;PD-60,-190,0,-215,60,-200,95,-150,85,-90,40,-55,0,-30
 pivot = [0, 0]
 colours = "ACHMGD"
 draw = "SPA;SW1;PU0,-250;CI40;PU0,-210;PD0,250;PU-120,-120;PD120,-120;PU-190,120;PD-120,210,0,250,120,210,190,120"
+
+# ---- Added for wider coverage. Sizes, pivots and colours after the S-52
+# symbol catalogue; drawings Recdis's own.
+
+# Square daymark on its stem, simplified style.
+[symbol.DAYSQR01]
+pivot = [204, 399]
+colours = "ACHMGD"
+draw = "SPA;SW1;PU4,0;PD404,0,404,320,4,320,4,0;PU204,320;PD204,399;PU204,399;CI45"
+
+# Triangular daymark, point up.
+[symbol.DAYTRI01]
+pivot = [249, 401]
+colours = "ACHMGD"
+draw = "SPA;SW1;PU0,320;PD249,0,498,320,0,320;PU249,320;PD249,401;PU249,401;CI45"
+
+# Triangular daymark, point down.
+[symbol.DAYTRI05]
+pivot = [249, 401]
+colours = "ACHMGD"
+draw = "SPA;SW1;PU0,0;PD498,0,249,320,0,0;PU249,320;PD249,401;PU249,401;CI45"
+
+# Pile or bollard: a black dot.
+[symbol.PILPNT02]
+pivot = [100, 100]
+colours = "ACHBLK"
+draw = "SPA;PU100,100;PM0;CI60;PM2;FP"
+
+# Land too small to draw as an area: a land-coloured disc.
+[symbol.LNDARE01]
+pivot = [103, 103]
+colours = "ALANDABCSTLN"
+draw = "SPA;PU103,103;PM0;CI100;PM2;FP;SPB;SW2;PU103,103;CI100"
+
+# Retro-reflector, beside its position.
+[symbol.RETRFL01]
+pivot = [-302, 345]
+colours = "ACHMGD"
+draw = "SPA;SW1;PU0,345;PD102,0,204,345,0,345"
+
+# Caution: an exclamation mark in a ring.
+[symbol.CTNARE51]
+pivot = [497, 497]
+colours = "ATRFCF"
+draw = "SPA;SW2;PU497,497;CI440;PU497,230;PD497,600;PU497,740;PM0;CI45;PM2;FP"
+
+# Weed or kelp: a wavy line.
+[symbol.WEDKLP03]
+pivot = [500, 125]
+colours = "ACHGRD"
+draw = "SPA;SW1;PU0,125;PD125,0,250,125,375,250,500,125,625,0,750,125,875,250,1000,125"
+
+# Single building: a small filled square.
+[symbol.BUISGL01]
+pivot = [132, 132]
+colours = "ALANDFBCHBRN"
+draw = "SPB;PU7,7;PM0;PD257,7,257,257,7,257;PM2;FP;SPA;SW1;PU7,7;PD257,7,257,257,7,257,7,7"
+
+# Mooring dolphin or small shoreline construction: an outlined square.
+[symbol.MORFAC03]
+pivot = [127, 127]
+colours = "ALANDABCHBLK"
+draw = "SPA;PU0,0;PM0;PD253,0,253,253,0,253;PM2;FP;SPB;SW2;PU0,0;PD253,0,253,253,0,253,0,0"
+
+# Distance mark: a small ring.
+[symbol.DISMAR03]
+pivot = [84, 84]
+colours = "ACHMGD"
+draw = "SPA;SW1;PU84,84;CI84"
+
+# Yacht harbour or marina: a sailing boat in a ring.
+[symbol.SMCFAC02]
+pivot = [340, 345]
+colours = "ACHMGD"
+draw = "SPA;SW1;PU340,345;CI330;PU330,110;PD330,500;PU345,130;PD520,470,345,470;PU160,520;PD520,520,470,580,210,580,160,520"
+
+# Offshore platform: a square with a dot.
+[symbol.OFSPLF01]
+pivot = [200, 200]
+colours = "ACHBLK"
+draw = "SPA;SW2;PU20,20;PD380,20,380,380,20,380,20,20;PU200,200;PM0;CI50;PM2;FP"
+
+# Anchor berth for one vessel: a small anchor in a ring.
+[symbol.ACHBRT07]
+pivot = [254, 254]
+colours = "ACHMGD"
+draw = "SPA;SW1;PU254,254;CI250;PU254,110;CI25;PU254,135;PD254,380;PU190,190;PD318,190;PU150,320;PD190,370,254,390,318,370,358,320"
+
+# Fish farm: a fish.
+[symbol.MARCUL02]
+pivot = [353, 202]
+colours = "ACHGRD"
+draw = "SPA;SW1;PU0,202;PD150,40,420,40,580,202,420,364,150,364,0,202;PU580,202;PD705,70,705,334,580,202"
+
+# Radio station: a ring with a dot.
+[symbol.RDOSTA02]
+pivot = [297, 295]
+colours = "ACHMGD"
+draw = "SPA;SW1;PU297,295;CI290;PU297,295;PM0;CI50;PM2;FP"
+
+# Signal station: a mast on a ring.
+[symbol.SISTAT02]
+pivot = [150, 150]
+colours = "ACHMGD"
+draw = "SPA;SW1;PU150,150;CI150;PU150,0;PD150,-250;PU80,-180;PD220,-180"
+
+# Built-up area as a point: a brown disc.
+[symbol.BUAARE02]
+pivot = [150, 150]
+colours = "ACHBRNBLANDF"
+draw = "SPA;PU150,150;PM0;CI150;PM2;FP;SPB;SW1;PU150,150;CI150"
+
+# Position of a point feature on land: a ring with a dot.
+[symbol.POSGEN01]
+pivot = [200, 200]
+colours = "ALANDF"
+draw = "SPA;SW1;PU200,200;CI200;PU200,200;PM0;CI80;PM2;FP"
+
+# Position of a small feature: a dot.
+[symbol.POSGEN04]
+pivot = [50, 50]
+colours = "ALANDF"
+draw = "SPA;PU50,50;PM0;CI50;PM2;FP"
+
+# Current or tidal stream: an arrow pointing up, turned to the stream's
+# direction (ORIENT).
+[symbol.CURENT01]
+pivot = [0, 0]
+colours = "ACHGRD"
+draw = "SPA;SW1;PU0,350;PD0,-350;PU-120,-200;PD0,-350,120,-200"
+
+# Fog signal: three magenta arcs beside the position.
+[symbol.FOGSIG01]
+pivot = [0, 0]
+colours = "ACHMGD"
+draw = "SPA;SW1;PU150,-150;AA0,0,90;PU280,-280;AA0,0,90;PU410,-410;AA0,0,90"
+
+# Overfalls or tide rips: two wavy lines.
+[symbol.WATTUR02]
+pivot = [300, 100]
+colours = "ACHGRD"
+draw = "SPA;SW1;PU0,50;PD100,0,200,50,300,100,400,50,500,0,600,50;PU0,150;PD100,100,200,150,300,200,400,150,500,100,600,150"
