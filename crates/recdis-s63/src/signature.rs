@@ -72,17 +72,23 @@ impl PublicKey {
                 .and_then(|(_, b)| number(b))
                 .ok_or_else(|| bad(format!("no BIG {name} in the public key")))
         };
-        let key = Self {
-            p: get("p")?,
-            q: get("q")?,
-            g: get("g")?,
-            y: get("y")?,
-        };
+        Self::new(get("p")?, get("q")?, get("g")?, get("y")?)
+    }
+
+    /// A public key from its numbers, checked: q has 160 bits, g and y
+    /// lie in the subgroup of order q. A damaged key (a digit lost or
+    /// changed) fails these checks.
+    pub fn new(p: BigUint, q: BigUint, g: BigUint, y: BigUint) -> Result<Self, ProtectionError> {
         let one = BigUint::from(1u8);
-        if key.q.bits() != 160 || key.g.modpow(&key.q, &key.p) != one {
+        if q.bits() != 160 || p <= one || g.modpow(&q, &p) != one {
             return Err(bad("the public key's DSA parameters do not fit together"));
         }
-        Ok(key)
+        if y <= one || y >= p || y.modpow(&q, &p) != one {
+            return Err(bad(
+                "the public key's value y does not fit its DSA parameters",
+            ));
+        }
+        Ok(Self { p, q, g, y })
     }
 
     /// Verifies a DSA signature (r, s) over a SHA-1 digest.

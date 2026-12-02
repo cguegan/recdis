@@ -16,6 +16,7 @@ TDS=${1:?usage: s64-encrypted.sh <TDS folder> [recdis-tools]}
 TOOLS=${2:-target/release/recdis-tools}
 SA=${3:-$TDS/6 ENC Decryption/Test 6a/IHO.PUB}
 case $SA in /*) ;; *) SA=$PWD/$SA ;; esac
+case $TOOLS in /*) ;; *) TOOLS=$PWD/$TOOLS ;; esac
 LIB=$(mktemp -d)
 trap 'rm -rf "$LIB"' EXIT
 cd "$TDS"

@@ -90,7 +90,9 @@ set). New objects (NEWOBJ) draw their own SYMINS symbology.
 test in a fresh library with the S-63 test hardware identifier `12345`,
 installing every `PERMIT.TXT` before the cells beside or below it, and
 authenticating every cell with the scheme administrator's key (`IHO.PUB`
-from test 6a, or the one given as third argument). Results on 2026-12-02:
+from test 6a, or the one given as third argument: `IHO.PUB` text or an
+`IHO.CRT` certificate). The `IHO.CRT` and `IHO.PUB` an exchange set carries
+are checked against the installed key. Results on 2026-12-02:
 
 | Test | Recdis |
 | --- | --- |
@@ -101,6 +103,9 @@ from test 6a, or the one given as third argument). Results on 2026-12-02:
 | 4a, 4f (DS2) | signed under a data server certificate from another authority (`UKHO.PUB`): every cell refused, the certificate is not signed by the IHO |
 | 4d (Expired) | signed under a certificate the IHO key does not vouch for: refused; 4d (Current) loads |
 | 4b, 4c, 4e, 4f (DS1) | signatures valid: cells load |
+| 4b, 6e (`IHO.CRT`) | self-signed IHO certificates verify and hold the installed key; 4b's ended in 2013 and is reported as expired, 6e's runs to 2033 |
+| 4e (`IHO.CRT`, `IHO.PUB`) | a byte of the key is missing from both: the certificate is refused (cut short) and the text key is refused (its y does not fit p, q, g) |
+| 4d, 4f (`IHO.CRT`) | certificates of other data servers (PRIMAR, UKHO) placed as `IHO.CRT`: reported as a different key and not used |
 | 5a to 5e | cells whose data server certificate or cell signature does not verify are refused (13 files); the rest load |
 | 5f | signatures valid: cells load |
 | 6a, 6e | cells decrypt and load |

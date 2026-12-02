@@ -35,12 +35,14 @@
 //! refused and why). Run it with the S-64 test data sets in their test
 //! order to check the S-64 loading tests.
 //!
-//! Commands that read cells take `--sa-key IHO.PUB` to authenticate S-63
-//! cells on import with the scheme administrator's public key, and
+//! Commands that read cells take `--sa-key IHO.PUB` (or `IHO.CRT`, the
+//! self-signed certificate, whose signature is checked) to authenticate
+//! S-63 cells on import with the scheme administrator's public key, and
 //! `--hw-id ID` to decrypt S-63 cells for
 //! that hardware identifier (the S-64 test data uses `12345`), and
 //! `--permits FILE` (repeatable) to install cell permit files. `import`
-//! also installs the `PERMIT.TXT` found at the top of each exchange set.
+//! also installs the `PERMIT.TXT` found at the top of each exchange set,
+//! and checks the `IHO.CRT` and `IHO.PUB` there against the installed key.
 //!
 //! `recdis-tools symbols --out FILE.png [--palette day|dusk|night]
 //! [--dpi D]` draws every symbol of the open library, with examples of the
@@ -75,6 +77,9 @@ fn import(args: &[String]) -> ExitCode {
     let mut refused = 0;
     for set in sets {
         println!("== {set}");
+        if protection().hw_id.is_some() {
+            refused += check_sa_files(std::path::Path::new(set));
+        }
         let permit = std::path::Path::new(set).join("PERMIT.TXT");
         if protection().hw_id.is_some() && permit.is_file() {
             match std::fs::read_to_string(&permit)
@@ -206,13 +211,19 @@ fn decryptor() -> Box<dyn recdis_protection::CellDecryptor> {
         std::process::exit(2);
     };
     let mut d = recdis_s63::S63Decryptor::new(hw);
-    if let Some(f) = &p.sa_key
-        && let Err(e) = std::fs::read_to_string(f)
-            .map_err(|e| e.to_string())
-            .and_then(|t| d.install_sa_key(&t).map_err(|e| e.to_string()))
-    {
-        eprintln!("{f}: {e}");
-        std::process::exit(2);
+    if let Some(f) = &p.sa_key {
+        match load_sa_key(f) {
+            Ok((key, cert)) => {
+                if let Some(c) = cert {
+                    eprintln!("{f}: {}", describe_certificate(&c));
+                }
+                d.install_sa_key_checked(key);
+            }
+            Err(e) => {
+                eprintln!("{f}: {e}");
+                std::process::exit(2);
+            }
+        }
     }
     for f in &p.permits {
         match std::fs::read_to_string(f)
@@ -224,6 +235,77 @@ fn decryptor() -> Box<dyn recdis_protection::CellDecryptor> {
         }
     }
     Box::new(d)
+}
+
+/// Reads the scheme administrator key from `IHO.PUB` (text) or
+/// `IHO.CRT` (a DER certificate, whose self-signature is checked).
+fn load_sa_key(
+    file: &str,
+) -> Result<(recdis_s63::PublicKey, Option<recdis_s63::SaCertificate>), String> {
+    let bytes = std::fs::read(file).map_err(|e| e.to_string())?;
+    if bytes.first() == Some(&0x30) {
+        let c = recdis_s63::SaCertificate::parse(&bytes).map_err(|e| e.to_string())?;
+        Ok((c.key.clone(), Some(c)))
+    } else {
+        let text = String::from_utf8_lossy(&bytes);
+        let k = recdis_s63::PublicKey::parse(&text).map_err(|e| e.to_string())?;
+        Ok((k, None))
+    }
+}
+
+/// "IHO S-63 Scheme Administrator, valid 2013-02-06 to 2033-03-03".
+fn describe_certificate(c: &recdis_s63::SaCertificate) -> String {
+    let day = |d: &str| format!("{}-{}-{}", &d[..4], &d[4..6], &d[6..8]);
+    let mut s = format!(
+        "{}, valid {} to {}",
+        c.common_name,
+        day(&c.not_before),
+        day(&c.not_after)
+    );
+    if c.expired_on(&recdis_s63::today()) {
+        s.push_str(" (expired: the key still authenticates cells, look for a newer certificate)");
+    }
+    s
+}
+
+/// Checks the scheme administrator files an exchange set carries
+/// (`IHO.CRT`, `IHO.PUB`) against the installed key, and says whether
+/// they are damaged or hold a new key.
+fn check_sa_files(dir: &std::path::Path) -> usize {
+    let installed = protection()
+        .sa_key
+        .as_deref()
+        .and_then(|f| load_sa_key(f).ok())
+        .map(|(k, _)| k);
+    let mut refused = 0;
+    for name in ["IHO.CRT", "IHO.PUB"] {
+        let path = dir.join(name);
+        if !path.is_file() {
+            continue;
+        }
+        match load_sa_key(&path.to_string_lossy()) {
+            Err(e) => {
+                refused += 1;
+                println!("   {name:<14} refused: {e}");
+            }
+            Ok((key, cert)) => {
+                let what = match &installed {
+                    Some(k) if *k == key => "the installed scheme administrator key",
+                    Some(_) => {
+                        "a key DIFFERENT from the installed scheme administrator key: not used; install a new IHO key with --sa-key only after checking it with the IHO"
+                    }
+                    None => {
+                        "a scheme administrator key (none installed: cells are not authenticated)"
+                    }
+                };
+                println!("   {name:<14} {what}");
+                if let Some(c) = cert {
+                    println!("   {:<14} {}", "", describe_certificate(&c));
+                }
+            }
+        }
+    }
+    refused
 }
 
 /// Opens a folder of cells with the protection options.
