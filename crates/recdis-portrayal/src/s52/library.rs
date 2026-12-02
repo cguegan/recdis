@@ -9,6 +9,8 @@ use serde::Deserialize;
 use super::instruction::Instruction;
 use super::lookup::{Condition, Entry, LookupTables, Table};
 use super::settings::DisplayCategory;
+use super::symbols::Symbol;
+use super::vector;
 use crate::display::{Palette, Rgba};
 
 /// Colours by token, one per palette.
@@ -55,12 +57,28 @@ pub struct Library {
     pub colours: ColourTables,
     /// Look-up tables.
     pub lookup: LookupTables,
+    /// Symbols by name.
+    pub symbols: HashMap<String, Symbol>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ColourFile {
     colours: HashMap<String, [String; 3]>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SymbolFile {
+    symbol: HashMap<String, SymbolEntry>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SymbolEntry {
+    pivot: [f32; 2],
+    colours: String,
+    draw: String,
 }
 
 #[derive(Deserialize)]
@@ -108,6 +126,33 @@ fn category(s: &str) -> Option<DisplayCategory> {
 }
 
 impl Library {
+    /// Reads symbols (TOML) into the library.
+    pub fn add_symbols(&mut self, symbols: &str) -> Result<(), String> {
+        let f: SymbolFile = toml::from_str(symbols).map_err(|e| format!("symbols: {e}"))?;
+        for (name, e) in f.symbol {
+            let refs =
+                vector::colour_refs(&e.colours).map_err(|err| format!("symbol {name}: {err}"))?;
+            for token in refs.values() {
+                if self.colours.get(token, Palette::Day).is_none() {
+                    return Err(format!("symbol {name}: unknown colour {token}"));
+                }
+            }
+            let drawing = vector::draw(&e.draw, &refs, e.pivot)
+                .map_err(|err| format!("symbol {name}: {err}"))?;
+            self.symbols.insert(name, drawing.into());
+        }
+        Ok(())
+    }
+
+    /// A symbol by name: from the library, or built for buoys and beacons
+    /// (`R_` names).
+    pub fn symbol(&self, name: &str) -> Option<std::borrow::Cow<'_, Symbol>> {
+        if let Some(s) = self.symbols.get(name) {
+            return Some(std::borrow::Cow::Borrowed(s));
+        }
+        super::symbols::generated(name).map(std::borrow::Cow::Owned)
+    }
+
     /// Reads a library from its colour and look-up files (TOML).
     pub fn from_toml(colours: &str, lookup: &str) -> Result<Self, String> {
         let c: ColourFile = toml::from_str(colours).map_err(|e| format!("colours: {e}"))?;
@@ -147,25 +192,34 @@ impl Library {
         Ok(Self {
             colours: tables,
             lookup: LookupTables::new(entries),
+            symbols: HashMap::new(),
         })
     }
 
     /// The open library shipped with Recdis.
     pub fn builtin() -> Self {
-        Self::from_toml(
+        let mut lib = Self::from_toml(
             include_str!("../../library/colours.toml"),
             include_str!("../../library/lookup.toml"),
         )
-        .unwrap_or_else(|e| panic!("built-in portrayal library: {e}"))
+        .unwrap_or_else(|e| panic!("built-in portrayal library: {e}"));
+        lib.add_symbols(include_str!("../../library/symbols.toml"))
+            .unwrap_or_else(|e| panic!("built-in symbols: {e}"));
+        lib
     }
 
-    /// Lays another library over this one: its colours and look-up
-    /// entries replace the ones they match, the rest are added.
+    /// Lays another library over this one. Its colours and symbols
+    /// replace the ones of the same name and the rest stay. Its look-up
+    /// tables, when it has any, replace these whole, so the two libraries'
+    /// rules never mix; symbols it lacks still come from this one.
     pub fn overlay(&mut self, other: Self) {
         for (token, c) in other.colours.colours {
             self.colours.colours.insert(token, c);
         }
-        self.lookup.overlay(other.lookup);
+        self.symbols.extend(other.symbols);
+        if !other.lookup.is_empty() {
+            self.lookup = other.lookup;
+        }
     }
 }
 
@@ -182,9 +236,16 @@ mod tests {
             lib.colours.get("DEPDW", Palette::Night),
             Some(Rgba([0, 0, 0, 0xff]))
         );
-        // Every colour named by an instruction exists.
+        // Every colour and symbol named by an instruction exists.
         for e in lib.lookup.entries() {
             for i in &e.instructions {
+                if let Instruction::Symbol { name, .. } = i {
+                    assert!(
+                        lib.symbol(name).is_some(),
+                        "{} uses unknown symbol {name}",
+                        e.class
+                    );
+                }
                 let c = match i {
                     Instruction::AreaColour { colour, .. }
                     | Instruction::SimpleLine { colour, .. } => colour,

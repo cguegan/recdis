@@ -11,5 +11,5 @@ pub mod display;
 pub mod plain;
 pub mod s52;
 
-pub use display::{ColourToken, DisplayList, DrawItem, Palette, Rgba, Shape};
+pub use display::{ColourToken, DisplayList, DrawItem, Glyph, GlyphStroke, Palette, Rgba, Shape};
 pub use plain::{PlainSettings, portray};

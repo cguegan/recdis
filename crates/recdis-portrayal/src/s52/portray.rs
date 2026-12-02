@@ -4,10 +4,14 @@ use recdis_model::feature::{Dataset, Feature};
 use recdis_model::geometry::{Geometry, LonLat};
 
 use super::csp::{self, CellContext};
-use super::instruction::Instruction;
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use super::instruction::{Instruction, Rotation};
 use super::library::Library;
 use super::lookup::Table;
 use super::settings::MarinerSettings;
+use super::symbols::Symbol;
 use crate::display::{ColourToken, DisplayList, DrawItem, Palette, Rgba, Shape};
 
 /// One unit of `LS` width in millimetres (S-52: 0.32 mm).
@@ -73,9 +77,35 @@ fn symbol_dot(name: &str) -> (&'static str, f32) {
 struct Painter<'a> {
     lib: &'a Library,
     items: Vec<(u8, Rank, DrawItem)>,
+    /// Symbols built for this display list, shared by every use.
+    built: HashMap<String, Option<Arc<Symbol>>>,
+}
+
+/// The middle of a ring's bounding box, for a symbol on an area.
+fn centre(ring: &[LonLat]) -> Option<LonLat> {
+    let first = ring.first()?;
+    let (mut w, mut e, mut s, mut n) = (first.lon, first.lon, first.lat, first.lat);
+    for p in ring {
+        w = w.min(p.lon);
+        e = e.max(p.lon);
+        s = s.min(p.lat);
+        n = n.max(p.lat);
+    }
+    Some(LonLat {
+        lon: (w + e) / 2.0,
+        lat: (s + n) / 2.0,
+    })
 }
 
 impl Painter<'_> {
+    fn symbol(&mut self, name: &str) -> Option<Arc<Symbol>> {
+        let lib = self.lib;
+        self.built
+            .entry(name.to_string())
+            .or_insert_with(|| lib.symbol(name).map(|s| Arc::new(s.into_owned())))
+            .clone()
+    }
+
     fn push(
         &mut self,
         priority: u8,
@@ -124,17 +154,40 @@ impl Painter<'_> {
                     );
                 }
             }
-            Instruction::Symbol { name, .. } => {
-                let (colour, diameter_mm) = symbol_dot(name);
-                let c = resolve(self.lib, colour, 0);
+            Instruction::Symbol { name, rotation } => {
                 let pos = match &f.geometry {
                     Geometry::Point(p) => Some(*p),
-                    Geometry::Area(polys) => {
-                        polys.first().and_then(|p| p.exterior.first()).copied()
-                    }
+                    Geometry::Area(polys) => polys.first().and_then(|p| centre(&p.exterior)),
                     _ => None,
                 };
-                if let Some(pos) = pos {
+                let Some(pos) = pos else { return };
+                #[allow(clippy::cast_possible_truncation)]
+                let rotation_deg = match rotation {
+                    Some(Rotation::Degrees(d)) => *d as f32,
+                    Some(Rotation::Attribute(a)) => {
+                        f.attribute(a).and_then(|v| v.as_f64()).unwrap_or(0.0) as f32
+                    }
+                    None => 0.0,
+                };
+                if let Some(sym) = self.symbol(name) {
+                    for (token, transparency, glyph) in &sym.parts {
+                        let c = resolve(self.lib, token, *transparency);
+                        self.push(
+                            priority,
+                            Rank::Point,
+                            c,
+                            sc,
+                            Shape::Glyph {
+                                pos,
+                                rotation_deg,
+                                glyph: Arc::clone(glyph),
+                            },
+                        );
+                    }
+                } else {
+                    // A symbol the library lacks: a dot, so the feature is seen.
+                    let (colour, diameter_mm) = symbol_dot(name);
+                    let c = resolve(self.lib, colour, 0);
                     self.push(
                         priority,
                         Rank::Point,
@@ -160,6 +213,7 @@ pub fn portray(cells: &[&Dataset], lib: &Library, s: &MarinerSettings) -> Displa
         let mut p = Painter {
             lib,
             items: Vec::new(),
+            built: HashMap::new(),
         };
         for f in &cell.features {
             let sc = if s.ignore_scamin { None } else { scamin(f) };
@@ -313,7 +367,7 @@ mod tests {
                 Shape::Area(_) => 'a',
                 Shape::Line { width_mm, .. } if *width_mm > 0.5 => 'L',
                 Shape::Line { .. } => 'l',
-                Shape::Dot { .. } => 'p',
+                Shape::Dot { .. } | Shape::Glyph { .. } => 'p',
             })
             .collect()
     }

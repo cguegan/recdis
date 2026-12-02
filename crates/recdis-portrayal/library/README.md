@@ -1,6 +1,7 @@
 # Recdis open portrayal library
 
-Colour tables (`colours.toml`) and look-up tables (`lookup.toml`) for S-52
+Colour tables (`colours.toml`), look-up tables (`lookup.toml`) and symbols
+(`symbols.toml`, S-52 vector language) for S-52
 style portrayal, written for Recdis and licensed with it (MIT OR
 Apache-2.0). Token, table, symbol and procedure names follow S-52 so the
 official IHO Presentation Library can be laid over this one entry by

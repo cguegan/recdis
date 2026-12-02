@@ -9,7 +9,10 @@ use lyon_tessellation::{
 };
 use recdis_model::geometry::LonLat;
 use recdis_model::mercator::Projected;
-use recdis_portrayal::display::{ColourToken, DisplayList, Palette, Rgba, Shape};
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use recdis_portrayal::display::{ColourToken, DisplayList, Glyph, Palette, Rgba, Shape};
 
 use crate::view::project;
 
@@ -58,6 +61,55 @@ fn linear(c: Rgba) -> [f32; 4] {
 
 const DOT_SEGMENTS: u32 = 16;
 
+/// A glyph's triangles: offsets in millimetres and indices.
+type GlyphMesh = (Vec<[f32; 2]>, Vec<u32>);
+
+/// Tessellates a glyph once, in millimetres around its pivot.
+fn glyph_mesh(g: &Glyph) -> GlyphMesh {
+    let mut buf: VertexBuffers<[f32; 2], u32> = VertexBuffers::new();
+    let mut fill = FillTessellator::new();
+    let mut stroke = StrokeTessellator::new();
+    let fill_opts = FillOptions::even_odd().with_tolerance(0.01);
+    for rings in &g.fills {
+        let mut b = Path::builder();
+        for ring in rings {
+            let mut it = ring.iter();
+            let Some(first) = it.next() else { continue };
+            b.begin(point(first[0], first[1]));
+            for p in it {
+                b.line_to(point(p[0], p[1]));
+            }
+            b.end(true);
+        }
+        let _ = fill.tessellate_path(
+            &b.build(),
+            &fill_opts,
+            &mut BuffersBuilder::new(&mut buf, |v: FillVertex| v.position().to_array()),
+        );
+    }
+    for s in &g.strokes {
+        let Some((first, rest)) = s.points.split_first() else {
+            continue;
+        };
+        let mut b = Path::builder();
+        b.begin(point(first[0], first[1]));
+        for p in rest {
+            b.line_to(point(p[0], p[1]));
+        }
+        b.end(s.closed);
+        let opts = StrokeOptions::default()
+            .with_line_width(s.width_mm)
+            .with_line_join(LineJoin::Round)
+            .with_tolerance(0.01);
+        let _ = stroke.tessellate_path(
+            &b.build(),
+            &opts,
+            &mut BuffersBuilder::new(&mut buf, |v: StrokeVertex| v.position().to_array()),
+        );
+    }
+    (buf.vertices, buf.indices)
+}
+
 impl Scene {
     /// Tessellates a display list with a palette.
     pub fn build(list: &DisplayList, palette: Palette) -> Self {
@@ -71,6 +123,7 @@ impl Scene {
             .with_line_join(LineJoin::MiterClip)
             .with_miter_limit(2.0)
             .with_tolerance(0.01);
+        let mut meshes: HashMap<*const Glyph, (Arc<Glyph>, GlyphMesh)> = HashMap::new();
         for item in &list.items {
             let colour = linear(palette.colour(item.colour));
             #[allow(clippy::cast_precision_loss)]
@@ -83,7 +136,7 @@ impl Scene {
                 Shape::Line { points, .. } => points
                     .first()
                     .map_or(Projected { x: 0.0, y: 0.0 }, |p| project(*p)),
-                Shape::Dot { pos, .. } => project(*pos),
+                Shape::Dot { pos, .. } | Shape::Glyph { pos, .. } => project(*pos),
             });
             let rel = |p: &LonLat| {
                 let q = project(*p);
@@ -140,6 +193,31 @@ impl Scene {
                             scamin,
                         }),
                     );
+                }
+                Shape::Glyph {
+                    pos,
+                    rotation_deg,
+                    glyph,
+                } => {
+                    let (_, (offsets, indices)) = meshes
+                        .entry(Arc::as_ptr(glyph))
+                        .or_insert_with(|| (Arc::clone(glyph), glyph_mesh(glyph)));
+                    #[allow(clippy::cast_possible_truncation)]
+                    let base = buf.vertices.len() as u32;
+                    let c = rel(pos).to_array();
+                    let (sin, cos) = rotation_deg.to_radians().sin_cos();
+                    for o in offsets.iter() {
+                        // Clockwise rotation on a y-up screen.
+                        let r = [o[0] * cos + o[1] * sin, -o[0] * sin + o[1] * cos];
+                        buf.vertices.push(Vertex {
+                            pos: c,
+                            normal: r,
+                            half_width_mm: 1.0,
+                            colour,
+                            scamin,
+                        });
+                    }
+                    buf.indices.extend(indices.iter().map(|i| base + i));
                 }
                 Shape::Dot { pos, diameter_mm } => {
                     #[allow(clippy::cast_possible_truncation)]
