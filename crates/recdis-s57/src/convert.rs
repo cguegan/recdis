@@ -6,7 +6,7 @@ use recdis_model::feature::{
 use recdis_model::geometry::{BBox, Geometry};
 
 use crate::catalogue::{AttributeType, Catalogue};
-use crate::geometry::{GeometryError, feature_geometry};
+use crate::geometry::{GeometryError, area_boundary, feature_geometry};
 use crate::s57::{CellFile, FeaturePrimitive, FeatureRecord, RawAttribute};
 
 /// A feature whose geometry could not be built. The feature is still in the
@@ -41,7 +41,9 @@ pub fn to_dataset(cell: &CellFile) -> (Dataset, Vec<GeometryProblem>) {
             if let Some(b) = geometry.bbox() {
                 bbox = Some(bbox.map_or(b, |a| a.union(b)));
             }
-            to_feature(cat, f, geometry)
+            let mut feature = to_feature(cat, f, geometry);
+            feature.boundary = area_boundary(cell, f).ok().flatten();
+            feature
         })
         .collect();
     let ds = &cell.dataset;
@@ -107,6 +109,7 @@ fn to_feature(cat: &Catalogue, f: &FeatureRecord, geometry: Geometry) -> Feature
         attributes,
         geometry,
         relations,
+        boundary: None,
     }
 }
 

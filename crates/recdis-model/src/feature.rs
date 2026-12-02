@@ -166,6 +166,13 @@ pub struct Feature {
     pub geometry: Geometry,
     /// Relations to other features.
     pub relations: Vec<Relation>,
+    /// For an area whose boundary is partly hidden, the parts to draw, as
+    /// line strings. S-57 hides edges that are masked or that run along
+    /// the cell's data limit, so an area cut by the cell edge shows no line
+    /// there. The lines keep the product's direction: for S-57, the area
+    /// is on their right. `None` when the whole boundary shows (draw the
+    /// rings of the geometry).
+    pub boundary: Option<Vec<Vec<crate::geometry::LonLat>>>,
 }
 
 impl Feature {

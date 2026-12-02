@@ -692,6 +692,7 @@ mod tests {
                 .collect(),
             geometry: recdis_model::geometry::Geometry::None,
             relations: Vec::new(),
+            boundary: None,
         };
         let name = |o: &Output| match &o.instructions[0] {
             Instruction::Symbol { name, .. } => name.clone(),
@@ -726,6 +727,7 @@ mod tests {
             ],
             geometry: recdis_model::geometry::Geometry::None,
             relations: Vec::new(),
+            boundary: None,
         };
         assert_eq!(light_description(&f), "Fl(2)R 10s");
         let mut single = f.clone();
@@ -757,6 +759,7 @@ mod tests {
                 .collect(),
             geometry: Geometry::Point(at),
             relations: Vec::new(),
+            boundary: None,
         };
         let name = |o: &Output| match &o.instructions[0] {
             Instruction::Symbol { name, .. } => name.clone(),
@@ -835,6 +838,7 @@ mod tests {
             }],
             geometry: recdis_model::geometry::Geometry::None,
             relations: Vec::new(),
+            boundary: None,
         };
         let name = |f: &Feature| match &restricted(f).instructions[0] {
             Instruction::Symbol { name, .. } => name.clone(),
@@ -867,6 +871,7 @@ mod tests {
             ],
             geometry: recdis_model::geometry::Geometry::None,
             relations: Vec::new(),
+            boundary: None,
         };
         assert_eq!(seabed_description(&f), "fS.M");
     }
@@ -888,6 +893,7 @@ mod tests {
             }],
             geometry: recdis_model::geometry::Geometry::None,
             relations: Vec::new(),
+            boundary: None,
         };
         let out = depcnt(&f, &ctx);
         assert_eq!(out.category, Some(DisplayCategory::Base));

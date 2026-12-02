@@ -259,6 +259,33 @@ pub fn feature_geometry(cell: &CellFile, f: &FeatureRecord) -> Result<Geometry, 
     }
 }
 
+/// The parts of an area's boundary to draw, when some edges are hidden:
+/// masked (MASK 1) or along the data limit (USAG 3). Visible edges are
+/// joined into line strings in the record's order and direction, so the
+/// area is on their right. `None` when nothing is hidden or the feature is
+/// not an area.
+pub fn area_boundary(
+    cell: &CellFile,
+    f: &FeatureRecord,
+) -> Result<Option<Vec<Vec<LonLat>>>, GeometryError> {
+    if f.prim != FeaturePrimitive::Area {
+        return Ok(None);
+    }
+    let hidden = |p: &crate::s57::SpatialPointer| p.mask == 1 || p.usag == 3;
+    if !f.spatial.iter().any(hidden) {
+        return Ok(None);
+    }
+    let edges = f
+        .spatial
+        .iter()
+        .filter(|p| !hidden(p))
+        .map(|p| edge_points(cell, p.name, p.ornt == 2))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(Some(
+        chain(edges).iter().map(|l| to_lonlat(cell, l)).collect(),
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

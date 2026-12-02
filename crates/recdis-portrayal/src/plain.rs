@@ -236,6 +236,7 @@ mod tests {
                 .collect(),
             geometry,
             relations: Vec::new(),
+            boundary: None,
         }
     }
 
