@@ -1,0 +1,69 @@
+# Recdis open colour tables.
+#
+# Token names are the S-52 colour token names, so look-up entries written
+# for either library work with both. The colours are Recdis's own, chosen
+# for contrast on ordinary monitors; they are not copied from the IHO
+# Presentation Library. Day is for a bright bridge, dusk for twilight and
+# night keeps the screen dark to protect night vision (deep water darkest).
+#
+# token = ["day", "dusk", "night"] as sRGB hex.
+
+[colours]
+# Background and depths.
+NODTA = ["#939393", "#404040", "#101010"]
+DEPIT = ["#8fbf8f", "#2f4a2f", "#0d170d"]
+DEPVS = ["#73b6ef", "#1d4566", "#0a1a29"]
+DEPMS = ["#98c5f2", "#28507a", "#0c1d30"]
+DEPMD = ["#bad5e1", "#2e4552", "#0a161c"]
+DEPDW = ["#e6f2f5", "#152229", "#000000"]
+DEPSC = ["#4d5966", "#a3aab3", "#5c6670"]
+DEPCN = ["#7c8c99", "#5c6670", "#2f363d"]
+SNDG1 = ["#7c8c99", "#5c6670", "#2f363d"]
+SNDG2 = ["#000000", "#c4c9cf", "#6b757f"]
+
+# Land and coast.
+LANDA = ["#c9b97a", "#4f4731", "#1c190f"]
+LANDF = ["#8c6b2f", "#8c7a52", "#4a3d24"]
+CHBRN = ["#a68a52", "#52452c", "#211b10"]
+CSTLN = ["#525252", "#9e9e9e", "#4f4f4f"]
+
+# Chart colours.
+CHBLK = ["#000000", "#c4c4c4", "#5e5e5e"]
+CHGRD = ["#5e5e5e", "#8f8f8f", "#424242"]
+CHGRF = ["#a3a3a3", "#4f4f4f", "#262626"]
+CHWHT = ["#ffffff", "#6b6b6b", "#2b2b2b"]
+CHRED = ["#e0262f", "#a32128", "#5e0f13"]
+CHGRN = ["#3db34a", "#2b7d33", "#12401a"]
+CHYLW = ["#f2d722", "#a69416", "#4f4609"]
+CHMGD = ["#c045b0", "#a356a0", "#5c2e59"]
+CHMGF = ["#e0a3d9", "#6b3d66", "#331d30"]
+CHCOR = ["#e08a1f", "#9e6116", "#4f300b"]
+SCLBR = ["#e08a1f", "#9e6116", "#4f300b"]
+
+# Lights.
+LITRD = ["#e0262f", "#b8262d", "#6b1419"]
+LITGN = ["#2fbf3d", "#2a9435", "#14521a"]
+LITYW = ["#f2c522", "#c49e1a", "#6b560d"]
+
+# Dangers and traffic.
+ISDNG = ["#c045b0", "#a356a0", "#5c2e59"]
+DNGHL = ["#ff3d3d", "#e03030", "#8a1c1c"]
+TRFCD = ["#c045b0", "#a356a0", "#5c2e59"]
+TRFCF = ["#e0a3d9", "#6b3d66", "#331d30"]
+RESBL = ["#2f6fe0", "#3360a8", "#1c355c"]
+RESGR = ["#7c8c99", "#5c6670", "#2f363d"]
+ADINF = ["#d9b51c", "#a68a17", "#52450b"]
+
+# Own ship, routes and the user interface.
+SHIPS = ["#000000", "#c4c4c4", "#7a7a7a"]
+PSTRK = ["#000000", "#c4c4c4", "#7a7a7a"]
+SYTRK = ["#7c7c7c", "#7c7c7c", "#424242"]
+PLRTE = ["#e0262f", "#b8262d", "#6b1419"]
+APLRT = ["#e08a1f", "#9e6116", "#4f300b"]
+ARPAT = ["#2fa35e", "#2a8a52", "#14472a"]
+NINFO = ["#e08a1f", "#9e6116", "#4f300b"]
+UINFF = ["#5e5e5e", "#8f8f8f", "#424242"]
+UIBCK = ["#ffffff", "#262626", "#000000"]
+UINFD = ["#000000", "#c4c4c4", "#5e5e5e"]
+OUTLW = ["#000000", "#000000", "#000000"]
+OUTLL = ["#e6f2f5", "#152229", "#000000"]

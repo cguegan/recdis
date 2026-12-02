@@ -37,3 +37,18 @@ refuses them and GDAL still reads them.
 Result on 2026-12-01, NOAA Florida state package with GDAL 3.8: 697 cells and
 398,964 features compared, no differences, 10 cancelled cells skipped. CI
 runs the same check on the committed sample cell.
+
+## Long fuzz runs
+
+The Phase 1 exit test is a clean fuzz run of 2 hours on each target, the
+three run side by side. CI runs each target for 60 s on every change. The
+corpus folders keep what each run learns, so later runs build on earlier ones.
+
+Run on 2026-12-01 (MacBook, 7201 s each), no crashes, timeouts or
+out-of-memory:
+
+| Target | Executions | Coverage (edges) | Corpus |
+|---|---|---|---|
+| `iso8211_header` | 1,691,696,820 | 149 | 68 inputs |
+| `s57_cell` | 36,776,712 | 2,876 | 1,796 inputs |
+| `catalog` | 289,322,007 | 1,206 | 1,226 inputs |

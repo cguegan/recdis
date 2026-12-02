@@ -35,6 +35,9 @@ pub enum ColourToken {
     Danger,
     /// Soundings.
     Sounding,
+    /// A colour already looked up in a portrayal library's colour tables:
+    /// day, dusk and night, with any transparency in the alpha channel.
+    Fixed([Rgba; 3]),
 }
 
 /// An 8-bit sRGB colour with alpha.
@@ -58,7 +61,15 @@ impl Palette {
     /// The colour of a role in this palette.
     pub fn colour(self, t: ColourToken) -> Rgba {
         use ColourToken as T;
+        if let T::Fixed(c) = t {
+            return c[match self {
+                Self::Day => 0,
+                Self::Dusk => 1,
+                Self::Night => 2,
+            }];
+        }
         let day = match t {
+            T::Fixed(_) => unreachable!("handled above"),
             T::NoData => [0x9a, 0x9a, 0x9a],
             T::DepthDrying => [0x8c, 0xbf, 0x8c],
             T::DepthVeryShallow => [0x73, 0xb6, 0xef],

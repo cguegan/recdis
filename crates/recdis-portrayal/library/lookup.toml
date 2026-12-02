@@ -1,0 +1,177 @@
+# Recdis open look-up tables.
+#
+# Each entry: feature class, table, attribute conditions (`when`, S-52
+# syntax: CODEvalue, CODE for "present", CODE? for "unknown"), drawing
+# priority 0 to 9, display category (base, standard, other), viewing group
+# and the symbology instructions (`draw`, S-52 instruction syntax).
+#
+# Written for Recdis from the rules of S-52; not copied from the IHO
+# Presentation Library. Only some classes are covered so far; others fall
+# back to the ###### entry, shown only with the "other" display category.
+
+# ---- Areas (plain boundaries) ----
+
+[[entry]]
+class = "DEPARE"
+table = "PLAIN_BOUNDARIES"
+priority = 1
+category = "base"
+group = 13030
+draw = "CS(DEPARE03)"
+
+[[entry]]
+class = "DRGARE"
+table = "PLAIN_BOUNDARIES"
+priority = 1
+category = "base"
+group = 13030
+draw = "CS(DEPARE03)"
+
+[[entry]]
+class = "UNSARE"
+table = "PLAIN_BOUNDARIES"
+priority = 1
+category = "base"
+group = 13050
+draw = "AC(NODTA)"
+
+[[entry]]
+class = "LNDARE"
+table = "PLAIN_BOUNDARIES"
+priority = 2
+category = "base"
+group = 12010
+draw = "AC(LANDA)"
+
+[[entry]]
+class = "BUAARE"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 32010
+draw = "AC(CHBRN)"
+
+[[entry]]
+class = "RESARE"
+table = "PLAIN_BOUNDARIES"
+priority = 6
+category = "standard"
+group = 26010
+draw = "LS(DASH,2,TRFCD)"
+
+[[entry]]
+class = "ACHARE"
+table = "PLAIN_BOUNDARIES"
+priority = 6
+category = "standard"
+group = 26220
+draw = "LS(DASH,2,CHMGF)"
+
+[[entry]]
+class = "PONTON"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 32420
+draw = "AC(CHBRN);LS(SOLD,1,CSTLN)"
+
+[[entry]]
+class = "BRIDGE"
+table = "PLAIN_BOUNDARIES"
+priority = 8
+category = "base"
+group = 12210
+draw = "AC(CHGRD);LS(SOLD,2,CHGRD)"
+
+[[entry]]
+class = "M_COVR"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 31040
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "######"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 21010
+draw = "LS(DASH,1,CHMGD)"
+
+# ---- Lines ----
+
+[[entry]]
+class = "COALNE"
+table = "LINES"
+priority = 7
+category = "base"
+group = 12410
+draw = "LS(SOLD,1,CSTLN)"
+
+[[entry]]
+class = "SLCONS"
+table = "LINES"
+priority = 7
+category = "base"
+group = 12410
+draw = "LS(SOLD,2,CSTLN)"
+
+[[entry]]
+class = "DEPCNT"
+table = "LINES"
+priority = 5
+category = "other"
+group = 33020
+draw = "CS(DEPCNT03)"
+
+[[entry]]
+class = "NAVLNE"
+table = "LINES"
+priority = 5
+category = "standard"
+group = 25010
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "######"
+table = "LINES"
+priority = 5
+category = "other"
+group = 21010
+draw = "LS(DASH,1,CHMGD)"
+
+# ---- Points (paper chart) ----
+
+[[entry]]
+class = "SOUNDG"
+table = "PAPER_CHART"
+priority = 6
+category = "other"
+group = 33010
+draw = "CS(SOUNDG03)"
+
+[[entry]]
+class = "######"
+table = "PAPER_CHART"
+priority = 6
+category = "other"
+group = 21010
+draw = "SY(QUESMRK1)"
+# ---- Points (simplified) ----
+
+[[entry]]
+class = "SOUNDG"
+table = "SIMPLIFIED"
+priority = 6
+category = "other"
+group = 33010
+draw = "CS(SOUNDG03)"
+
+[[entry]]
+class = "######"
+table = "SIMPLIFIED"
+priority = 6
+category = "other"
+group = 21010
+draw = "SY(QUESMRK1)"

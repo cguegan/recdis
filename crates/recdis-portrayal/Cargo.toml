@@ -15,6 +15,8 @@ layer = 2
 [dependencies]
 recdis-model = { path = "../recdis-model" }
 recdis-chart = { path = "../recdis-chart" }
+serde = { version = "1", features = ["derive"] }
+toml = "0.9"
 
 [lints]
 workspace = true

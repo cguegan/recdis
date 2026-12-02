@@ -14,8 +14,10 @@
 //! `--select` prints the cells chosen for a view at a display scale.
 //!
 //! `recdis-tools render <folder> --centre LAT LON --scale N --out FILE.png
-//! [--size WxH] [--palette day|dusk|night] [--safety M] [--dpi D]` draws the
-//! chart with the plain Phase 1 portrayal into a PNG, without a window.
+//! [--size WxH] [--palette day|dusk|night] [--safety M]
+//! [--category base|standard|other] [--plain] [--dpi D]` draws the chart
+//! into a PNG without a window: S-52 portrayal with Recdis's open library,
+//! or the Phase 1 plain portrayal with `--plain`.
 //!
 //! `recdis-tools gdal-compare <folder> [--verbose]` compares every cell
 //! with GDAL's `ogrinfo` (see the `gdal_compare` module).
@@ -37,7 +39,7 @@ fn usage() -> ExitCode {
     eprintln!("       recdis-tools chart-store <folder> [--load-all] [--select S W N E SCALE]");
     eprintln!("       recdis-tools gdal-compare <folder> [--verbose]");
     eprintln!(
-        "       recdis-tools render <folder> --centre LAT LON --scale N --out FILE.png [--size WxH] [--palette day|dusk|night] [--safety M] [--dpi D]"
+        "       recdis-tools render <folder> --centre LAT LON --scale N --out FILE.png [--size WxH] [--palette day|dusk|night] [--safety M] [--category base|standard|other] [--plain] [--dpi D]"
     );
     ExitCode::from(2)
 }
@@ -366,7 +368,9 @@ fn render(args: &[String]) -> ExitCode {
 fn try_render(args: &[String]) -> Result<(), String> {
     use recdis_chart::ChartStore;
     use recdis_model::LonLat;
-    use recdis_portrayal::{Palette, PlainSettings, portray};
+    use recdis_portrayal::s52::library::Library;
+    use recdis_portrayal::s52::settings::{DisplayCategory, MarinerSettings};
+    use recdis_portrayal::{Palette, PlainSettings};
     use recdis_render::{Headless, Scene, View};
 
     let Some((root, rest)) = args.split_first() else {
@@ -380,7 +384,8 @@ fn try_render(args: &[String]) -> Result<(), String> {
     let (mut centre, mut scale, mut out) = (None, None, None);
     let (mut w, mut h) = (1600u32, 1000u32);
     let mut palette = Palette::Day;
-    let mut settings = PlainSettings::default();
+    let mut settings = MarinerSettings::default();
+    let mut plain = false;
     let mut dpi = 96.0;
     let mut it = rest.iter();
     while let Some(a) = it.next() {
@@ -408,8 +413,18 @@ fn try_render(args: &[String]) -> Result<(), String> {
             }
             "--safety" => {
                 settings.safety_contour = num(it.next())?;
+                settings.safety_depth = settings.safety_contour;
                 settings.deep_contour = settings.deep_contour.max(settings.safety_contour);
             }
+            "--category" => {
+                settings.category = match it.next().map(String::as_str) {
+                    Some("base") => DisplayCategory::Base,
+                    Some("standard") => DisplayCategory::Standard,
+                    Some("other") => DisplayCategory::Other,
+                    _ => return Err("category is base, standard or other".into()),
+                }
+            }
+            "--plain" => plain = true,
             "--dpi" => dpi = num(it.next())?,
             other => return Err(format!("unknown option {other}")),
         }
@@ -434,7 +449,16 @@ fn try_render(args: &[String]) -> Result<(), String> {
         .collect::<Result<Vec<_>, _>>()?;
     let refs: Vec<_> = cells.iter().map(AsRef::as_ref).collect();
     let started = std::time::Instant::now();
-    let list = portray(&refs, &settings);
+    let list = if plain {
+        let p = PlainSettings {
+            safety_contour: settings.safety_contour,
+            deep_contour: settings.deep_contour,
+            ..PlainSettings::default()
+        };
+        recdis_portrayal::portray(&refs, &p)
+    } else {
+        recdis_portrayal::s52::portray::portray(&refs, &Library::builtin(), &settings)
+    };
     let scene = Scene::build(&list, palette);
     let built = started.elapsed();
     let mut gpu = Headless::new().map_err(|e| e.to_string())?;
