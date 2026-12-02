@@ -41,6 +41,9 @@ pub enum ProtectionError {
     /// The signature file or the scheme administrator key is not in the
     /// expected format.
     SignatureFormat(String),
+    /// The scheme administrator's certificate (`IHO.CRT`) is damaged, not
+    /// in the expected form, or not signed by its own key.
+    SaCertificateInvalid(String),
     /// The data server's key is not signed by the scheme administrator
     /// (its certificate is invalid).
     DataServerNotAuthenticated,
@@ -71,6 +74,9 @@ impl fmt::Display for ProtectionError {
             }
             Self::SignatureMissing => f.write_str("the cell has no signature file"),
             Self::SignatureFormat(why) => write!(f, "signature format is incorrect: {why}"),
+            Self::SaCertificateInvalid(why) => {
+                write!(f, "the scheme administrator certificate is invalid: {why}")
+            }
             Self::DataServerNotAuthenticated => f.write_str(
                 "the data server certificate is not signed by the scheme administrator",
             ),

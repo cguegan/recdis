@@ -18,8 +18,10 @@
 
 use std::collections::HashMap;
 
+pub mod certificate;
 pub mod signature;
 
+pub use certificate::SaCertificate;
 pub use signature::{PublicKey, SignatureFile, signature_file_name};
 
 use blowfish::Blowfish;
@@ -215,7 +217,7 @@ impl PermitFile {
 }
 
 /// Today's date as `YYYYMMDD` (UTC), from the system clock.
-fn today() -> String {
+pub fn today() -> String {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
@@ -333,6 +335,26 @@ impl S63Decryptor {
     pub fn install_sa_key(&mut self, text: &str) -> Result<(), ProtectionError> {
         self.sa_key = Some(PublicKey::parse(text)?);
         Ok(())
+    }
+
+    /// Installs the scheme administrator's key from its self-signed
+    /// certificate (the bytes of `IHO.CRT`). A certificate that is damaged
+    /// or not signed by its own key is refused and the installed key is
+    /// kept. The certificate is returned so that its validity can be shown.
+    pub fn install_sa_certificate(&mut self, der: &[u8]) -> Result<SaCertificate, ProtectionError> {
+        let cert = SaCertificate::parse(der)?;
+        self.sa_key = Some(cert.key.clone());
+        Ok(cert)
+    }
+
+    /// Installs a scheme administrator key already read and checked.
+    pub fn install_sa_key_checked(&mut self, key: PublicKey) {
+        self.sa_key = Some(key);
+    }
+
+    /// The installed scheme administrator key, if any.
+    pub fn sa_key(&self) -> Option<&PublicKey> {
+        self.sa_key.as_ref()
     }
 
     /// The newest installed permit for a cell.
