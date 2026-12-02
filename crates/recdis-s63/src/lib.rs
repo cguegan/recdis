@@ -18,6 +18,10 @@
 
 use std::collections::HashMap;
 
+pub mod signature;
+
+pub use signature::{PublicKey, SignatureFile, signature_file_name};
+
 use blowfish::Blowfish;
 use blowfish::cipher::generic_array::GenericArray;
 use blowfish::cipher::{BlockDecrypt, BlockEncrypt, KeyInit};
@@ -298,6 +302,8 @@ fn unzip_first(zip: &[u8]) -> Option<Vec<u8>> {
 /// A protection provider that decrypts S-63 cells with a known HW_ID.
 pub struct S63Decryptor {
     hw: HwId,
+    /// The scheme administrator's public key, when installed.
+    sa_key: Option<PublicKey>,
     /// Permits by cell, newest last. Older permits are kept: cells
     /// installed under an earlier key still open after a supplier moves
     /// to a new key.
@@ -317,8 +323,16 @@ impl S63Decryptor {
     pub fn new(hw: HwId) -> Self {
         Self {
             hw,
+            sa_key: None,
             permits: HashMap::new(),
         }
+    }
+
+    /// Installs the scheme administrator's public key (the text of
+    /// `IHO.PUB`). From then on, cells are authenticated on import.
+    pub fn install_sa_key(&mut self, text: &str) -> Result<(), ProtectionError> {
+        self.sa_key = Some(PublicKey::parse(text)?);
+        Ok(())
     }
 
     /// The newest installed permit for a cell.
@@ -377,6 +391,23 @@ impl CellDecryptor for S63Decryptor {
             held.push(p);
         }
         Ok(report)
+    }
+
+    fn authenticate(
+        &self,
+        _cell: &CellId,
+        bytes: &[u8],
+        signature: Option<&str>,
+    ) -> Result<(), ProtectionError> {
+        let Some(sa) = &self.sa_key else {
+            return Ok(());
+        };
+        let text = signature.ok_or(ProtectionError::SignatureMissing)?;
+        SignatureFile::parse(text)?.authenticate(sa, bytes)
+    }
+
+    fn authenticates(&self) -> bool {
+        self.sa_key.is_some()
     }
 
     fn decrypt(&self, cell: &CellId, bytes: &[u8]) -> Result<Vec<u8>, ProtectionError> {

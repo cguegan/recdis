@@ -465,8 +465,42 @@ impl ChartLibrary {
         Ok(report)
     }
 
+    /// Checks an offered file against its signature file, when the
+    /// protection provider authenticates (S-63 with the scheme
+    /// administrator's key installed).
+    fn authenticate(&self, o: &Offered) -> Result<(), StoreError> {
+        if !self.decryptor.authenticates() {
+            return Ok(());
+        }
+        let bytes = std::fs::read(&o.path).map_err(|e| StoreError::Io {
+            path: o.path.clone(),
+            message: e.to_string(),
+        })?;
+        let signature = o
+            .path
+            .file_name()
+            .and_then(|n| signature_file_name(&n.to_string_lossy()))
+            .map(|n| resolve_case(&o.path.with_file_name(n)))
+            .and_then(|p| std::fs::read(p).ok())
+            .map(|b| String::from_utf8_lossy(&b).into_owned());
+        let id = recdis_protection::CellId {
+            name: o.cell.clone(),
+            edition: 0,
+            update: o.number,
+        };
+        self.decryptor
+            .authenticate(&id, &bytes, signature.as_deref())
+            .map_err(|error| StoreError::Protection {
+                path: o.path.clone(),
+                error,
+            })
+    }
+
     fn import_one(&self, o: &Offered) -> Result<Outcome, LibraryError> {
         let refused = |r| Ok(Outcome::Refused(r));
+        if let Err(e) = self.authenticate(o) {
+            return refused(Refusal::Bad(e));
+        }
         let (bytes, file) = match self.read(&o.cell, &o.path, o.crc) {
             Ok(r) => r,
             Err(e) => return refused(Refusal::Bad(e)),
@@ -552,6 +586,16 @@ impl ChartLibrary {
             update: ds.update,
         })
     }
+}
+
+/// The S-63 signature file name of a cell file: its third character, the
+/// usage band digit, as the letter eight places after `A` (`GB61021A.000`
+/// is signed by `GBN1021A.000`).
+fn signature_file_name(cell_file: &str) -> Option<String> {
+    let mut chars: Vec<char> = cell_file.chars().collect();
+    let d = chars.get(2)?.to_digit(10)?;
+    chars[2] = char::from(b'H' + u8::try_from(d).ok()?);
+    Some(chars.into_iter().collect())
 }
 
 /// Finds a file whatever the case of its name: exchange sets made on one

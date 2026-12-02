@@ -36,6 +36,17 @@ pub enum ProtectionError {
     PermitInvalid,
     /// The cell did not decrypt with the keys of its permit.
     DecryptionFailed,
+    /// The cell has no signature file.
+    SignatureMissing,
+    /// The signature file or the scheme administrator key is not in the
+    /// expected format.
+    SignatureFormat(String),
+    /// The data server's key is not signed by the scheme administrator
+    /// (its certificate is invalid).
+    DataServerNotAuthenticated,
+    /// The cell's signature does not match: the file was changed after
+    /// the data server signed it.
+    CellNotAuthenticated,
     /// The decrypted data failed its integrity check.
     IntegrityCheckFailed,
     /// The provider is unreachable or answered with an unknown message.
@@ -57,6 +68,14 @@ impl fmt::Display for ProtectionError {
             ),
             Self::DecryptionFailed => {
                 f.write_str("decryption failed: the cell does not open with its permit keys")
+            }
+            Self::SignatureMissing => f.write_str("the cell has no signature file"),
+            Self::SignatureFormat(why) => write!(f, "signature format is incorrect: {why}"),
+            Self::DataServerNotAuthenticated => f.write_str(
+                "the data server certificate is not signed by the scheme administrator",
+            ),
+            Self::CellNotAuthenticated => {
+                f.write_str("the cell signature is invalid: the file is not as the data server signed it")
             }
             Self::IntegrityCheckFailed => f.write_str("decrypted cell failed its integrity check"),
             Self::ProviderUnavailable(why) => write!(f, "protection provider unavailable: {why}"),
@@ -97,6 +116,24 @@ pub trait CellDecryptor: Send + Sync {
             installed: vec![String::new(); n],
             ..PermitReport::default()
         })
+    }
+
+    /// Checks a cell file as delivered against its signature file (the
+    /// text of the file, `None` when there is none). The default accepts
+    /// every cell: only a provider with a scheme administrator key can
+    /// authenticate.
+    fn authenticate(
+        &self,
+        _cell: &CellId,
+        _bytes: &[u8],
+        _signature: Option<&str>,
+    ) -> Result<(), ProtectionError> {
+        Ok(())
+    }
+
+    /// Whether `authenticate` really checks signatures.
+    fn authenticates(&self) -> bool {
+        false
     }
 
     /// Returns the plain bytes of one cell file.
