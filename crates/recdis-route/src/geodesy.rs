@@ -159,13 +159,15 @@ impl Meridian {
         WGS84_A * phi.cos() / (1.0 - self.e * self.e * s * s).sqrt()
     }
 
-    /// ΔM / Δψ between two latitudes, with its limit when they meet.
+    /// ΔM / Δψ between two latitudes. When they are close (under about
+    /// 6 m apart) both differences lose their digits to cancellation, so
+    /// the value at the mid latitude is used: it differs from the ratio by
+    /// a part in 10¹³ there.
     fn ratio(&self, phi1: f64, phi2: f64) -> f64 {
-        let dpsi = self.isometric(phi2) - self.isometric(phi1);
-        if dpsi.abs() < 1e-12 {
+        if (phi2 - phi1).abs() < 1e-6 {
             self.parallel_radius(0.5 * (phi1 + phi2))
         } else {
-            (self.arc(phi2) - self.arc(phi1)) / dpsi
+            (self.arc(phi2) - self.arc(phi1)) / (self.isometric(phi2) - self.isometric(phi1))
         }
     }
 }
@@ -287,6 +289,8 @@ mod tests {
             (p(15.0, -60.0), p(-15.0, -30.0)),
             (p(-45.2, 170.0), p(-40.0, -170.0)),
             (p(50.0, 1.0), p(50.000_001, 2.0)),
+            (p(50.0, 1.0), p(50.000_06, 2.0)),
+            (p(-10.0, 1.0), p(-10.000_057, -3.0)),
         ];
         for (a, b) in cases {
             let inv = rhumb_inverse(a, b);
