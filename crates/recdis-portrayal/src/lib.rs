@@ -8,6 +8,7 @@
 //! The plain portrayal is not S-52 and must not be used for navigation.
 
 pub mod display;
+pub mod pick;
 pub mod plain;
 pub mod s52;
 

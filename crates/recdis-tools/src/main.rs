@@ -54,6 +54,7 @@ fn usage() -> ExitCode {
     );
     eprintln!("       recdis-tools coverage <folder> [--prefix US5] [--list CLASS]");
     eprintln!("       recdis-tools symbols --out FILE.png [--palette day|dusk|night] [--dpi D]");
+    eprintln!("       recdis-tools pick <folder> --at LAT LON [--scale N] [--meta]");
     ExitCode::from(2)
 }
 
@@ -67,6 +68,15 @@ fn main() -> ExitCode {
     }
     if cmd == "render" {
         return render(rest);
+    }
+    if cmd == "pick" {
+        return match try_pick(rest) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("{e}");
+                ExitCode::FAILURE
+            }
+        };
     }
     if cmd == "coverage" {
         return match try_coverage(rest) {
@@ -404,6 +414,61 @@ fn write_png(out: &str, img: &recdis_render::Image) -> Result<(), String> {
     enc.write_header()
         .and_then(|mut wr| wr.write_image_data(&img.rgba))
         .map_err(|e| e.to_string())
+}
+
+/// Prints the pick report at a position: what the app shows on a click.
+/// The cells are the ones shown at `--scale`, the tolerance 3 mm on screen.
+fn try_pick(args: &[String]) -> Result<(), String> {
+    use recdis_chart::ChartStore;
+    use recdis_portrayal::pick::{describe, pick};
+
+    let mut root = None;
+    let (mut at, mut scale, mut meta) = (None, 20_000u32, false);
+    let mut it = args.iter();
+    let num = |s: Option<&String>| -> Result<f64, String> {
+        s.ok_or("missing number")?
+            .parse::<f64>()
+            .map_err(|e| e.to_string())
+    };
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--at" => at = Some((num(it.next())?, num(it.next())?)),
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            "--scale" => scale = num(it.next())? as u32,
+            "--meta" => meta = true,
+            other if root.is_none() => root = Some(other.to_string()),
+            other => return Err(format!("unknown option {other}")),
+        }
+    }
+    let root = root.ok_or("pick needs a folder")?;
+    let (lat, lon) = at.ok_or("pick needs --at LAT LON")?;
+    let (store, _) = ChartStore::open(std::path::Path::new(&root)).map_err(|e| e.to_string())?;
+    let d = 0.001;
+    let sel = store.select(
+        recdis_model::geometry::BBox::new(lat - d, lon - d, lat + d, lon + d),
+        scale,
+    );
+    let cells = sel
+        .cells
+        .iter()
+        .map(|c| store.load(&c.name).map_err(|e| e.to_string()))
+        .collect::<Result<Vec<_>, _>>()?;
+    let refs: Vec<_> = cells.iter().map(AsRef::as_ref).collect();
+    let tolerance = 3.0 * f64::from(scale) / 1000.0;
+    for h in pick(&refs, recdis_model::LonLat { lon, lat }, tolerance) {
+        if !meta && h.feature.class.starts_with("M_") {
+            continue;
+        }
+        let r = describe(h.feature);
+        println!("{} ({}, cell {})", r.title, r.class, h.cell.name);
+        if let Some(depth) = h.depth {
+            println!("    {:<28} {depth} m", "Depth");
+        }
+        for (k, v) in &r.rows {
+            println!("    {k:<28} {v}");
+        }
+    }
+    Ok(())
 }
 
 /// Counts features with no look-up entry of their own.

@@ -9,7 +9,9 @@ use eframe::egui;
 use eframe::egui_wgpu::{self, CallbackResources, CallbackTrait, ScreenDescriptor};
 use eframe::wgpu;
 use recdis_chart::ChartStore;
+use recdis_model::Dataset;
 use recdis_model::geometry::BBox;
+use recdis_portrayal::pick::{Report, describe, pick};
 use recdis_portrayal::s52::library::Library;
 use recdis_portrayal::s52::portray::portray;
 use recdis_portrayal::s52::settings::{BoundaryStyle, DisplayCategory, MarinerSettings};
@@ -32,7 +34,28 @@ struct SceneKey {
 
 struct Built {
     key: SceneKey,
+    cells: Vec<Arc<Dataset>>,
     scene: Result<Scene, String>,
+}
+
+/// Pick tolerance: the distance on screen within which a click finds a
+/// point or line feature.
+const PICK_MM: f64 = 3.0;
+
+/// The pick report on screen: every feature at a clicked position.
+struct PickReport {
+    at: recdis_model::LonLat,
+    /// Where the window goes when the report is new: on the half of the
+    /// chart away from the click, so it does not hide what was picked.
+    place: Option<egui::Pos2>,
+    items: Vec<PickItem>,
+}
+
+struct PickItem {
+    cell: String,
+    depth: Option<f64>,
+    report: Report,
+    meta: bool,
 }
 
 /// The chart view and its state.
@@ -51,6 +74,9 @@ pub struct ChartView {
     tx: Sender<Built>,
     rx: Receiver<Built>,
     cursor: Option<recdis_model::LonLat>,
+    /// Cells of the scene on screen, for the pick report.
+    cells: Vec<Arc<Dataset>>,
+    pick: Option<PickReport>,
     finer_available: bool,
     message: String,
 }
@@ -81,6 +107,8 @@ impl ChartView {
             tx,
             rx,
             cursor: None,
+            cells: Vec::new(),
+            pick: None,
             finer_available: false,
             message: "Open a folder of ENCs.".into(),
         })
@@ -109,8 +137,19 @@ impl ChartView {
                 self.store = Some(Arc::new(store));
                 self.shown = None;
                 self.building = None;
+                self.cells.clear();
+                self.pick = None;
             }
             Err(e) => self.message = e.to_string(),
+        }
+    }
+
+    /// Centres the view on a position at a scale (denominator).
+    pub fn go_to(&mut self, centre: recdis_model::LonLat, scale: f64) {
+        if let Some(v) = &mut self.view {
+            v.centre = centre;
+            v.scale = scale;
+            self.fit = None;
         }
     }
 
@@ -208,7 +247,18 @@ impl ChartView {
             if (factor - 1.0).abs() > 1e-6 {
                 view.zoom_at(factor, x, y);
             }
-            self.cursor = Some(view.to_lonlat(x, y));
+            let at = view.to_lonlat(x, y);
+            self.cursor = Some(at);
+            if response.clicked() {
+                let mut report = pick_report(&self.cells, at, PICK_MM * view.scale / 1000.0);
+                let left = pos.x > rect.center().x;
+                report.place = Some(if left {
+                    rect.left_top() + egui::vec2(16.0, 16.0)
+                } else {
+                    rect.right_top() + egui::vec2(-436.0, 16.0)
+                });
+                self.pick = Some(report);
+            }
         } else {
             self.cursor = None;
         }
@@ -234,6 +284,7 @@ impl ChartView {
                 Ok(s) => {
                     self.upload = Some(Arc::new(s));
                     self.shown = Some(b.key);
+                    self.cells = b.cells;
                 }
                 Err(e) => self.message = e,
             }
@@ -258,16 +309,20 @@ impl ChartView {
         let tx = self.tx.clone();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            let scene = key
+            let loaded = key
                 .cells
                 .iter()
                 .map(|n| store.load(n).map_err(|e| e.to_string()))
-                .collect::<Result<Vec<_>, _>>()
-                .map(|cells| {
+                .collect::<Result<Vec<_>, _>>();
+            let (cells, scene) = match loaded {
+                Ok(cells) => {
                     let refs: Vec<_> = cells.iter().map(AsRef::as_ref).collect();
-                    Scene::build(&portray(&refs, &library, &key.settings), key.palette)
-                });
-            let _ = tx.send(Built { key, scene });
+                    let scene = Scene::build(&portray(&refs, &library, &key.settings), key.palette);
+                    (cells, Ok(scene))
+                }
+                Err(e) => (Vec::new(), Err(e)),
+            };
+            let _ = tx.send(Built { key, cells, scene });
             ctx.request_repaint();
         });
     }
@@ -289,6 +344,109 @@ impl ChartView {
                     upload: self.upload.take(),
                 },
             ));
+            // Mark the picked position while its report is open.
+            if let Some(p) = &self.pick {
+                let ppp = ui.ctx().pixels_per_point();
+                let (x, y) = view.to_px(p.at);
+                #[allow(clippy::cast_possible_truncation)]
+                let c = rect.min + egui::vec2(x as f32 / ppp, y as f32 / ppp);
+                let stroke = egui::Stroke::new(2.0, egui::Color32::from_rgb(0xff, 0x8c, 0x00));
+                ui.painter().circle_stroke(c, 9.0, stroke);
+                for (a, b) in [
+                    ((-14.0, 0.0), (-5.0, 0.0)),
+                    ((5.0, 0.0), (14.0, 0.0)),
+                    ((0.0, -14.0), (0.0, -5.0)),
+                    ((0.0, 5.0), (0.0, 14.0)),
+                ] {
+                    ui.painter()
+                        .line_segment([c + egui::vec2(a.0, a.1), c + egui::vec2(b.0, b.1)], stroke);
+                }
+            }
+        }
+    }
+}
+
+/// Finds and describes the features at a position.
+fn pick_report(cells: &[Arc<Dataset>], at: recdis_model::LonLat, tolerance_m: f64) -> PickReport {
+    let refs: Vec<&Dataset> = cells.iter().map(AsRef::as_ref).collect();
+    let items = pick(&refs, at, tolerance_m)
+        .into_iter()
+        .map(|h| PickItem {
+            cell: h.cell.name.clone(),
+            depth: h.depth,
+            report: describe(h.feature),
+            meta: h.feature.class.starts_with("M_"),
+        })
+        .collect();
+    PickReport {
+        at,
+        place: None,
+        items,
+    }
+}
+
+impl ChartView {
+    /// The pick report window, while one is open. Click the chart to
+    /// open it; it lists the features nearest first, chart features
+    /// before the cell's meta features.
+    pub fn pick_ui(&mut self, ctx: &egui::Context) {
+        let Some(report) = &mut self.pick else {
+            return;
+        };
+        let mut open = true;
+        let mut window = egui::Window::new("Pick report");
+        if let Some(p) = report.place.take() {
+            window = window.current_pos(p);
+        }
+        let report = &*report;
+        window
+            .open(&mut open)
+            .default_width(420.0)
+            .default_height(600.0)
+            .show(ctx, |ui| {
+                ui.monospace(format!(
+                    "{}  {}",
+                    format::lat(report.at.lat),
+                    format::lon(report.at.lon)
+                ));
+                if report.items.is_empty() {
+                    ui.label("No chart data here.");
+                }
+                egui::ScrollArea::vertical().show(ui, |ui| {
+                    for (i, item) in report.items.iter().enumerate() {
+                        let header = if item.meta {
+                            format!("{} (cell information)", item.report.title)
+                        } else {
+                            item.report.title.clone()
+                        };
+                        egui::CollapsingHeader::new(header)
+                            .id_salt(("pick", i))
+                            .default_open(i < 3 && !item.meta)
+                            .show(ui, |ui| {
+                                egui::Grid::new(("pick-rows", i))
+                                    .num_columns(2)
+                                    .striped(true)
+                                    .show(ui, |ui| {
+                                        if let Some(d) = item.depth {
+                                            ui.label("Depth");
+                                            ui.label(format!("{d} m"));
+                                            ui.end_row();
+                                        }
+                                        for (k, v) in &item.report.rows {
+                                            ui.label(k);
+                                            ui.add(egui::Label::new(v).wrap());
+                                            ui.end_row();
+                                        }
+                                        ui.label("Cell");
+                                        ui.label(format!("{} ({})", item.cell, item.report.class));
+                                        ui.end_row();
+                                    });
+                            });
+                    }
+                });
+            });
+        if !open {
+            self.pick = None;
         }
     }
 }
