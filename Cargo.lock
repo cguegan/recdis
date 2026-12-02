@@ -2754,6 +2754,8 @@ version = "0.0.1"
 dependencies = [
  "recdis-chart",
  "recdis-model",
+ "serde",
+ "toml",
 ]
 
 [[package]]

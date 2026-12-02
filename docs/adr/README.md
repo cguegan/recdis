@@ -14,3 +14,4 @@ A record is never edited after it is accepted; a later record supersedes it.
 | [0007](0007-platforms.md) | macOS, Linux and Windows as first-class platforms | Accepted |
 | [0008](0008-sensor-inputs-and-simulator.md) | Signal K input and an NMEA simulator in step 1 | Accepted |
 | [0009](0009-voyage-log-format.md) | Own open voyage log format | Accepted |
+| [0010](0010-open-portrayal-library.md) | An open portrayal library, with the IHO library on top | Accepted |
