@@ -10,7 +10,10 @@ use eframe::egui_wgpu::{self, CallbackResources, CallbackTrait, ScreenDescriptor
 use eframe::wgpu;
 use recdis_chart::ChartStore;
 use recdis_model::geometry::BBox;
-use recdis_portrayal::{ColourToken, Palette, PlainSettings, portray};
+use recdis_portrayal::s52::library::Library;
+use recdis_portrayal::s52::portray::portray;
+use recdis_portrayal::s52::settings::{DisplayCategory, MarinerSettings};
+use recdis_portrayal::{ColourToken, Palette};
 use recdis_render::view::DEFAULT_PX_PER_MM;
 use recdis_render::{ChartRenderer, Scene, View};
 
@@ -23,7 +26,7 @@ pub const SAMPLES: u16 = 4;
 #[derive(Debug, Clone, PartialEq)]
 struct SceneKey {
     cells: Vec<String>,
-    settings: PlainSettings,
+    settings: MarinerSettings,
     palette: Palette,
 }
 
@@ -38,8 +41,9 @@ pub struct ChartView {
     view: Option<View>,
     /// Box to fit once the view's size is known.
     fit: Option<BBox>,
-    settings: PlainSettings,
+    settings: MarinerSettings,
     palette: Palette,
+    library: Arc<Library>,
     /// Key of the scene on screen and of the one being built.
     shown: Option<SceneKey>,
     building: Option<SceneKey>,
@@ -62,11 +66,13 @@ impl ChartView {
             store: None,
             view: None,
             fit: None,
-            settings: PlainSettings {
-                // A yacht's safety contour, not the S-52 default of 30 m.
+            // A yacht's safety contour and depth, not the S-52 default of 30 m.
+            settings: MarinerSettings {
                 safety_contour: 10.0,
-                ..PlainSettings::default()
+                safety_depth: 10.0,
+                ..MarinerSettings::default()
             },
+            library: Arc::new(Library::builtin()),
             palette: Palette::Day,
             shown: None,
             building: None,
@@ -123,8 +129,22 @@ impl ChartView {
                 .speed(0.5)
                 .suffix(" m"),
         );
-        self.settings.deep_contour = self.settings.deep_contour.max(self.settings.safety_contour);
-        ui.checkbox(&mut self.settings.soundings, "Soundings");
+        let s = &mut self.settings;
+        s.deep_contour = s.deep_contour.max(s.safety_contour);
+        s.shallow_contour = s.shallow_contour.min(s.safety_contour);
+        s.safety_depth = s.safety_contour;
+        egui::ComboBox::from_id_salt("category")
+            .selected_text(format!("{:?}", s.category))
+            .show_ui(ui, |ui| {
+                for c in [
+                    DisplayCategory::Base,
+                    DisplayCategory::Standard,
+                    DisplayCategory::Other,
+                ] {
+                    ui.selectable_value(&mut s.category, c, format!("{c:?}"));
+                }
+            });
+        ui.checkbox(&mut s.two_shades, "Two shades");
     }
 
     /// Cursor position, scale and chart messages.
@@ -222,6 +242,7 @@ impl ChartView {
         }
         self.building = Some(key.clone());
         let store = Arc::clone(store);
+        let library = Arc::clone(&self.library);
         let tx = self.tx.clone();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
@@ -232,7 +253,7 @@ impl ChartView {
                 .collect::<Result<Vec<_>, _>>()
                 .map(|cells| {
                     let refs: Vec<_> = cells.iter().map(AsRef::as_ref).collect();
-                    Scene::build(&portray(&refs, &key.settings), key.palette)
+                    Scene::build(&portray(&refs, &library, &key.settings), key.palette)
                 });
             let _ = tx.send(Built { key, scene });
             ctx.request_repaint();
