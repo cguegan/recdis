@@ -183,6 +183,52 @@ fn update_number(path: &Path) -> Option<u32> {
 
 /// Finds the exchange set catalogue: `CATALOG.031` in `root` or in
 /// `root/ENC_ROOT`, whatever the case of the name.
+/// A cell's name from its file name, in capitals.
+fn cell_name(p: &Path) -> String {
+    p.file_stem()
+        .map(|s| s.to_string_lossy().to_ascii_uppercase())
+        .unwrap_or_default()
+}
+
+/// Checks a cell file's CRC and makes it plain. The catalogue CRC of an
+/// unencrypted file covers the file; for an S-63 encrypted file it covers
+/// the decrypted cell, so it is checked after decryption.
+pub(crate) fn open_cell_bytes(
+    decryptor: &dyn CellDecryptor,
+    name: &str,
+    path: &Path,
+    bytes: &[u8],
+    crc: Option<u32>,
+) -> Result<Vec<u8>, StoreError> {
+    let check = |data: &[u8]| match crc {
+        Some(expected) if crc32(data) != expected => Err(StoreError::CrcMismatch {
+            path: path.to_path_buf(),
+            expected,
+            actual: crc32(data),
+        }),
+        _ => Ok(()),
+    };
+    let encrypted = !recdis_protection::looks_like_plain_iso8211(bytes);
+    if !encrypted {
+        check(bytes)?;
+    }
+    let id = CellId {
+        name: name.to_string(),
+        edition: 0,
+        update: update_number(path).unwrap_or(0),
+    };
+    let plain = decryptor
+        .decrypt(&id, bytes)
+        .map_err(|error| StoreError::Protection {
+            path: path.to_path_buf(),
+            error,
+        })?;
+    if encrypted {
+        check(&plain)?;
+    }
+    Ok(plain)
+}
+
 pub(crate) fn find_catalog(root: &Path) -> Option<PathBuf> {
     for dir in [root.to_path_buf(), root.join("ENC_ROOT")] {
         let Ok(entries) = std::fs::read_dir(&dir) else {
@@ -321,7 +367,10 @@ impl ChartStore {
         let root = path.parent().unwrap_or(Path::new("."));
         let entries = catalog::read_catalog(&read_file(path)?).map_err(StoreError::Catalog)?;
         let mut bases = BTreeMap::new();
-        let mut updates: BTreeMap<PathBuf, Vec<(u32, CellFileRef)>> = BTreeMap::new();
+        // Updates are matched to their base by cell name: an S-63 exchange
+        // set keeps them in their own folders (`GB/NAME/1/0/NAME.000`,
+        // `GB/NAME/1/1/NAME.001`).
+        let mut updates: BTreeMap<String, Vec<(u32, CellFileRef)>> = BTreeMap::new();
         for e in entries.iter().filter(|e| e.is_cell()) {
             let p = crate::library::resolve_case(&root.join(&e.file));
             let Some(n) = update_number(&p) else {
@@ -334,16 +383,13 @@ impl ChartStore {
             if n == 0 {
                 bases.insert(p, (r, e.bbox));
             } else {
-                updates
-                    .entry(p.with_extension("000"))
-                    .or_default()
-                    .push((n, r));
+                updates.entry(cell_name(&p)).or_default().push((n, r));
             }
         }
         Ok(bases
             .into_iter()
             .map(|(p, (r, bbox))| {
-                let mut u = updates.remove(&p).unwrap_or_default();
+                let mut u = updates.remove(&cell_name(&p)).unwrap_or_default();
                 u.sort_by_key(|(n, _)| *n);
                 (r, u.into_iter().map(|(_, r)| r).collect(), bbox)
             })
@@ -354,28 +400,7 @@ impl ChartStore {
     /// provider and parses it.
     fn read_cell_file(&self, name: &str, f: &CellFileRef) -> Result<s57::CellFile, StoreError> {
         let bytes = read_file(&f.path)?;
-        if let Some(expected) = f.crc {
-            let actual = crc32(&bytes);
-            if actual != expected {
-                return Err(StoreError::CrcMismatch {
-                    path: f.path.clone(),
-                    expected,
-                    actual,
-                });
-            }
-        }
-        let id = CellId {
-            name: name.to_string(),
-            edition: 0,
-            update: update_number(&f.path).unwrap_or(0),
-        };
-        let plain =
-            self.decryptor
-                .decrypt(&id, &bytes)
-                .map_err(|error| StoreError::Protection {
-                    path: f.path.clone(),
-                    error,
-                })?;
+        let plain = open_cell_bytes(self.decryptor.as_ref(), name, &f.path, &bytes, f.crc)?;
         s57::read_cell(&plain).map_err(|error| StoreError::S57 {
             path: f.path.clone(),
             error,

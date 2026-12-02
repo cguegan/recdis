@@ -27,11 +27,11 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use recdis_protection::{CellDecryptor, CellId, UnencryptedOnly};
+use recdis_protection::{CellDecryptor, UnencryptedOnly};
 use recdis_s57::s57::{self, CellFile};
 use recdis_s57::update::{self, UpdateError};
 
-use crate::catalog::{self, crc32};
+use crate::catalog;
 use crate::store::{ChartStore, OpenIssue, StoreError};
 
 /// What happened to one file of an exchange set.
@@ -220,6 +220,8 @@ pub enum LibraryError {
     },
     /// The exchange set catalogue is malformed.
     Catalog(catalog::CatalogError),
+    /// A permit file could not be installed.
+    Permits(recdis_protection::ProtectionError),
 }
 
 impl fmt::Display for LibraryError {
@@ -227,6 +229,7 @@ impl fmt::Display for LibraryError {
         match self {
             Self::Io { path, message } => write!(f, "{}: {message}", path.display()),
             Self::Catalog(e) => write!(f, "catalogue: {e}"),
+            Self::Permits(e) => write!(f, "permits: {e}"),
         }
     }
 }
@@ -270,12 +273,52 @@ impl ChartLibrary {
     }
 
     /// Opens (or creates) a library folder with a protection provider.
+    /// Permit files installed earlier (kept in the library's `PERMITS`
+    /// folder) are installed into the provider again.
     pub fn open_with(root: &Path, decryptor: Box<dyn CellDecryptor>) -> Result<Self, LibraryError> {
         std::fs::create_dir_all(root).map_err(io(root))?;
-        Ok(Self {
+        let mut lib = Self {
             root: root.to_path_buf(),
             decryptor,
-        })
+        };
+        let mut saved: Vec<PathBuf> = std::fs::read_dir(lib.permits_dir())
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .collect();
+        saved.sort();
+        for p in saved {
+            let text = std::fs::read_to_string(&p).map_err(io(&p))?;
+            // A saved file that no longer installs (for example under
+            // another provider) is skipped, not fatal.
+            let _ = lib.decryptor.install_permits(&text);
+        }
+        Ok(lib)
+    }
+
+    fn permits_dir(&self) -> PathBuf {
+        self.root.join("PERMITS")
+    }
+
+    /// Installs a cell permit file (`PERMIT.TXT`) into the protection
+    /// provider and keeps a copy in the library, so the permits are there
+    /// the next time the library opens. Returns what became of each
+    /// permit.
+    pub fn install_permits(
+        &mut self,
+        text: &str,
+    ) -> Result<recdis_protection::PermitReport, LibraryError> {
+        let n = self
+            .decryptor
+            .install_permits_report(text)
+            .map_err(LibraryError::Permits)?;
+        let dir = self.permits_dir();
+        std::fs::create_dir_all(&dir).map_err(io(&dir))?;
+        let count = std::fs::read_dir(&dir).map_err(io(&dir))?.count();
+        let path = dir.join(format!("PERMIT{count:04}.TXT"));
+        std::fs::write(&path, text).map_err(io(&path))?;
+        Ok(n)
     }
 
     /// The library folder.
@@ -283,9 +326,18 @@ impl ChartLibrary {
         &self.root
     }
 
-    /// Opens the installed cells as a chart store.
+    /// Opens the installed cells as a chart store of unencrypted cells.
     pub fn store(&self) -> Result<(ChartStore, Vec<OpenIssue>), StoreError> {
         ChartStore::open(&self.root)
+    }
+
+    /// Opens the installed cells as a chart store, decrypting with a
+    /// provider (give it the same permits as the library).
+    pub fn store_with(
+        &self,
+        decryptor: Box<dyn CellDecryptor>,
+    ) -> Result<(ChartStore, Vec<OpenIssue>), StoreError> {
+        ChartStore::open_with(&self.root, decryptor)
     }
 
     fn cell_dir(&self, cell: &str) -> PathBuf {
@@ -335,32 +387,8 @@ impl ChartLibrary {
             path: path.to_path_buf(),
             message: e.to_string(),
         })?;
-        if let Some(expected) = crc {
-            let actual = crc32(&bytes);
-            if actual != expected {
-                return Err(StoreError::CrcMismatch {
-                    path: path.to_path_buf(),
-                    expected,
-                    actual,
-                });
-            }
-        }
-        let id = CellId {
-            name: cell.to_string(),
-            edition: 0,
-            update: path
-                .extension()
-                .and_then(|x| x.to_str())
-                .and_then(|x| x.parse().ok())
-                .unwrap_or(0),
-        };
         let plain =
-            self.decryptor
-                .decrypt(&id, &bytes)
-                .map_err(|error| StoreError::Protection {
-                    path: path.to_path_buf(),
-                    error,
-                })?;
+            crate::store::open_cell_bytes(self.decryptor.as_ref(), cell, path, &bytes, crc)?;
         let file = s57::read_cell(&plain).map_err(|error| StoreError::S57 {
             path: path.to_path_buf(),
             error,

@@ -14,6 +14,8 @@ layer = 4
 
 [dependencies]
 recdis-chart = { path = "../recdis-chart" }
+recdis-protection = { path = "../recdis-protection" }
+recdis-s63 = { path = "../recdis-s63" }
 recdis-model = { path = "../recdis-model" }
 recdis-s57 = { path = "../recdis-s57" }
 recdis-portrayal = { path = "../recdis-portrayal" }

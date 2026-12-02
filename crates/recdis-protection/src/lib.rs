@@ -29,6 +29,13 @@ pub enum ProtectionError {
     PermitExpired,
     /// The permit was issued for another installation.
     WrongHardwareId,
+    /// The permit file or a permit in it is not in the S-63 format.
+    PermitFormat(String),
+    /// The permit's check value does not match: it is damaged, or it was
+    /// issued for another installation.
+    PermitInvalid,
+    /// The cell did not decrypt with the keys of its permit.
+    DecryptionFailed,
     /// The decrypted data failed its integrity check.
     IntegrityCheckFailed,
     /// The provider is unreachable or answered with an unknown message.
@@ -44,6 +51,13 @@ impl fmt::Display for ProtectionError {
             Self::NoPermit => f.write_str("no permit installed for this cell"),
             Self::PermitExpired => f.write_str("the permit for this cell has expired"),
             Self::WrongHardwareId => f.write_str("permit was issued for another installation"),
+            Self::PermitFormat(why) => write!(f, "cell permit format is incorrect: {why}"),
+            Self::PermitInvalid => f.write_str(
+                "cell permit is invalid: its check value is wrong or it is for another installation",
+            ),
+            Self::DecryptionFailed => {
+                f.write_str("decryption failed: the cell does not open with its permit keys")
+            }
             Self::IntegrityCheckFailed => f.write_str("decrypted cell failed its integrity check"),
             Self::ProviderUnavailable(why) => write!(f, "protection provider unavailable: {why}"),
         }
@@ -52,6 +66,18 @@ impl fmt::Display for ProtectionError {
 
 impl std::error::Error for ProtectionError {}
 
+/// What installing a permit file did, permit by permit.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PermitReport {
+    /// Cells whose permits were installed.
+    pub installed: Vec<String>,
+    /// Permits that were refused (the permit line, or the cell name when
+    /// it could be read) and why.
+    pub refused: Vec<(String, ProtectionError)>,
+    /// Warnings on installed permits, for example an expired subscription.
+    pub warnings: Vec<String>,
+}
+
 /// Turns cell files as delivered into plain ISO 8211 bytes.
 pub trait CellDecryptor: Send + Sync {
     /// Short name shown to the mariner, for example "Unencrypted only".
@@ -59,6 +85,19 @@ pub trait CellDecryptor: Send + Sync {
 
     /// Installs cell permits (the contents of a `PERMIT.TXT` file).
     fn install_permits(&mut self, permit_file: &str) -> Result<usize, ProtectionError>;
+
+    /// Installs cell permits and says what happened to each one. The
+    /// default gives only the count from `install_permits`.
+    fn install_permits_report(
+        &mut self,
+        permit_file: &str,
+    ) -> Result<PermitReport, ProtectionError> {
+        let n = self.install_permits(permit_file)?;
+        Ok(PermitReport {
+            installed: vec![String::new(); n],
+            ..PermitReport::default()
+        })
+    }
 
     /// Returns the plain bytes of one cell file.
     fn decrypt(&self, cell: &CellId, bytes: &[u8]) -> Result<Vec<u8>, ProtectionError>;
