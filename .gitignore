@@ -4,5 +4,7 @@
 /fuzz/artifacts
 /testdata/enc/
 /testdata/s64/
+# IHO S-64 test data kept next to the repo (IHO licence: never commit).
+/s64/
 /testdata/preslib/
 .DS_Store
