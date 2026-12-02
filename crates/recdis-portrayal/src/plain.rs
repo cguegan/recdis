@@ -296,7 +296,7 @@ mod tests {
             .items
             .iter()
             .map(|i| match i.shape {
-                Shape::Area(_) => 'a',
+                Shape::Area(_) | Shape::Pattern { .. } => 'a',
                 Shape::Line { .. } => 'l',
                 Shape::Dot { .. } | Shape::Glyph { .. } => 'p',
             })

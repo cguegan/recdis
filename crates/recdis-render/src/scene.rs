@@ -12,7 +12,7 @@ use recdis_model::mercator::Projected;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use recdis_portrayal::display::{ColourToken, DisplayList, Glyph, Palette, Rgba, Shape};
+use recdis_portrayal::display::{ColourToken, DisplayList, Glyph, HatchKind, Palette, Rgba, Shape};
 
 use crate::view::project;
 
@@ -33,6 +33,9 @@ pub struct Vertex {
     /// Dashes: distance along the line in metres, then the dash and gap
     /// lengths in millimetres (gap 0 for a solid line).
     pub dash: [f32; 3],
+    /// Area pattern: kind (0 none, 1 diagonal, 2 cross, 3 dots), spacing
+    /// and line width in millimetres.
+    pub hatch: [f32; 3],
 }
 
 /// Triangles ready for upload, with the origin their positions are
@@ -167,7 +170,7 @@ impl Scene {
             #[allow(clippy::cast_precision_loss)]
             let scamin = item.scamin.map_or(f32::MAX, |v| v as f32);
             let o = *origin.get_or_insert_with(|| match &item.shape {
-                Shape::Area(p) => p
+                Shape::Area(p) | Shape::Pattern { area: p, .. } => p
                     .exterior
                     .first()
                     .map_or(Projected { x: 0.0, y: 0.0 }, |p| project(*p)),
@@ -181,8 +184,25 @@ impl Scene {
                 #[allow(clippy::cast_possible_truncation)]
                 point((q.x - o.x) as f32, (q.y - o.y) as f32)
             };
+            let (poly, hatch) = match &item.shape {
+                Shape::Area(poly) => (Some(poly), [0.0; 3]),
+                Shape::Pattern { area, hatch } => (
+                    Some(area),
+                    [
+                        match hatch.kind {
+                            HatchKind::Diagonal => 1.0,
+                            HatchKind::Cross => 2.0,
+                            HatchKind::Dots => 3.0,
+                        },
+                        hatch.spacing_mm,
+                        hatch.width_mm,
+                    ],
+                ),
+                _ => (None, [0.0; 3]),
+            };
             match &item.shape {
-                Shape::Area(poly) => {
+                Shape::Area(_) | Shape::Pattern { .. } => {
+                    let Some(poly) = poly else { continue };
                     let mut b = Path::builder();
                     for ring in std::iter::once(&poly.exterior).chain(&poly.holes) {
                         let mut it = ring.iter();
@@ -205,6 +225,7 @@ impl Scene {
                             colour,
                             scamin,
                             dash: [0.0; 3],
+                            hatch,
                         }),
                     );
                 }
@@ -236,6 +257,7 @@ impl Scene {
                             colour,
                             scamin,
                             dash: [v.advancement(), on, off],
+                            hatch: [0.0; 3],
                         }),
                     );
                 }
@@ -261,6 +283,7 @@ impl Scene {
                             colour,
                             scamin,
                             dash: [0.0; 3],
+                            hatch: [0.0; 3],
                         });
                     }
                     buf.indices.extend(indices.iter().map(|i| base + i));
@@ -277,6 +300,7 @@ impl Scene {
                         colour,
                         scamin,
                         dash: [0.0; 3],
+                        hatch: [0.0; 3],
                     });
                     for i in 0..DOT_SEGMENTS {
                         #[allow(clippy::cast_precision_loss)]
@@ -288,6 +312,7 @@ impl Scene {
                             colour,
                             scamin,
                             dash: [0.0; 3],
+                            hatch: [0.0; 3],
                         });
                         buf.indices
                             .extend([base, base + 1 + i, base + 1 + (i + 1) % DOT_SEGMENTS]);

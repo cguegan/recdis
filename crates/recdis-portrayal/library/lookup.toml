@@ -25,7 +25,7 @@ table = "PLAIN_BOUNDARIES"
 priority = 1
 category = "base"
 group = 13030
-draw = "CS(DEPARE03)"
+draw = "CS(DEPARE03);AP(DRGARE01)"
 
 [[entry]]
 class = "UNSARE"
@@ -33,7 +33,7 @@ table = "PLAIN_BOUNDARIES"
 priority = 1
 category = "base"
 group = 13050
-draw = "AC(NODTA)"
+draw = "AC(NODTA);AP(NODATA03)"
 
 [[entry]]
 class = "LNDARE"
@@ -57,7 +57,7 @@ table = "PLAIN_BOUNDARIES"
 priority = 6
 category = "standard"
 group = 26010
-draw = "LS(DASH,2,TRFCD)"
+draw = "LS(DASH,2,TRFCD);CS(R_RESARE01)"
 
 [[entry]]
 class = "ACHARE"
@@ -65,7 +65,7 @@ table = "PLAIN_BOUNDARIES"
 priority = 6
 category = "standard"
 group = 26220
-draw = "LS(DASH,2,CHMGF)"
+draw = "LS(DASH,2,CHMGF);SY(ACHARE02)"
 
 [[entry]]
 class = "PONTON"
@@ -538,7 +538,7 @@ table = "PLAIN_BOUNDARIES"
 priority = 3
 category = "other"
 group = 32030
-draw = "LS(DASH,1,LANDF)"
+draw = "AP(VEGATN03);LS(DASH,1,LANDF)"
 
 [[entry]]
 class = "CTNARE"
@@ -674,7 +674,7 @@ table = "PLAIN_BOUNDARIES"
 priority = 4
 category = "standard"
 group = 26210
-draw = "SY(MARCUL02);LS(DASH,1,CHGRD)"
+draw = "AP(MARCUL02);SY(MARCUL02);LS(DASH,1,CHGRD)"
 
 [[entry]]
 class = "RUNWAY"
@@ -1535,3 +1535,21 @@ priority = 4
 category = "standard"
 group = 21010
 draw = "SY(QUESMRK1)"
+
+# Foul ground and ice: patterns.
+
+[[entry]]
+class = "FOULAR"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 34050
+draw = "AP(FOULAR01);LS(DOTT,1,CHGRD)"
+
+[[entry]]
+class = "ICEARE"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 34020
+draw = "AP(ICEARE04);LS(DASH,1,CHGRF)"

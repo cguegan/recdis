@@ -59,6 +59,44 @@ pub struct Library {
     pub lookup: LookupTables,
     /// Symbols by name.
     pub symbols: HashMap<String, Symbol>,
+    /// Area patterns (`AP`) by name.
+    pub patterns: HashMap<String, Pattern>,
+    /// Complex line styles (`LC`) by name: the simple-line instructions
+    /// that draw them.
+    pub line_styles: HashMap<String, Vec<Instruction>>,
+}
+
+/// An area pattern: hatching or dots in one colour.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pattern {
+    /// Colour token.
+    pub colour: String,
+    /// What it draws, at what size.
+    pub hatch: crate::display::Hatch,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StyleFile {
+    #[serde(default)]
+    pattern: HashMap<String, PatternEntry>,
+    #[serde(default)]
+    line: HashMap<String, LineEntry>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PatternEntry {
+    kind: String,
+    spacing: f32,
+    width: f32,
+    colour: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LineEntry {
+    draw: String,
 }
 
 #[derive(Deserialize)]
@@ -144,6 +182,48 @@ impl Library {
         Ok(())
     }
 
+    /// Reads area patterns and complex line styles (TOML).
+    pub fn add_styles(&mut self, styles: &str) -> Result<(), String> {
+        use crate::display::{Hatch, HatchKind};
+        let f: StyleFile = toml::from_str(styles).map_err(|e| format!("styles: {e}"))?;
+        for (name, p) in f.pattern {
+            let kind = match p.kind.as_str() {
+                "diagonal" => HatchKind::Diagonal,
+                "cross" => HatchKind::Cross,
+                "dots" => HatchKind::Dots,
+                other => return Err(format!("pattern {name}: kind {other}")),
+            };
+            if self.colours.get(&p.colour, Palette::Day).is_none() {
+                return Err(format!("pattern {name}: unknown colour {}", p.colour));
+            }
+            if p.spacing <= p.width || p.width <= 0.0 {
+                return Err(format!("pattern {name}: spacing must exceed width"));
+            }
+            self.patterns.insert(
+                name,
+                Pattern {
+                    colour: p.colour,
+                    hatch: Hatch {
+                        kind,
+                        spacing_mm: p.spacing,
+                        width_mm: p.width,
+                    },
+                },
+            );
+        }
+        for (name, l) in f.line {
+            let ins = Instruction::parse_all(&l.draw).map_err(|e| format!("line {name}: {e}"))?;
+            if ins
+                .iter()
+                .any(|i| !matches!(i, Instruction::SimpleLine { .. }))
+            {
+                return Err(format!("line {name}: only LS instructions"));
+            }
+            self.line_styles.insert(name, ins);
+        }
+        Ok(())
+    }
+
     /// A symbol by name: from the library, or built for buoys and beacons
     /// (`R_` names).
     pub fn symbol(&self, name: &str) -> Option<std::borrow::Cow<'_, Symbol>> {
@@ -193,6 +273,8 @@ impl Library {
             colours: tables,
             lookup: LookupTables::new(entries),
             symbols: HashMap::new(),
+            patterns: HashMap::new(),
+            line_styles: HashMap::new(),
         })
     }
 
@@ -205,6 +287,8 @@ impl Library {
         .unwrap_or_else(|e| panic!("built-in portrayal library: {e}"));
         lib.add_symbols(include_str!("../../library/symbols.toml"))
             .unwrap_or_else(|e| panic!("built-in symbols: {e}"));
+        lib.add_styles(include_str!("../../library/styles.toml"))
+            .unwrap_or_else(|e| panic!("built-in styles: {e}"));
         lib
     }
 
@@ -217,6 +301,8 @@ impl Library {
             self.colours.colours.insert(token, c);
         }
         self.symbols.extend(other.symbols);
+        self.patterns.extend(other.patterns);
+        self.line_styles.extend(other.line_styles);
         if !other.lookup.is_empty() {
             self.lookup = other.lookup;
         }
@@ -243,6 +329,20 @@ mod tests {
                     assert!(
                         lib.symbol(name).is_some(),
                         "{} uses unknown symbol {name}",
+                        e.class
+                    );
+                }
+                if let Instruction::AreaPattern { name, .. } = i {
+                    assert!(
+                        lib.patterns.contains_key(name),
+                        "{} uses unknown pattern {name}",
+                        e.class
+                    );
+                }
+                if let Instruction::ComplexLine { name } = i {
+                    assert!(
+                        lib.line_styles.contains_key(name),
+                        "{} uses unknown line style {name}",
                         e.class
                     );
                 }
