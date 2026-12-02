@@ -64,6 +64,17 @@ pub struct Library {
     /// Complex line styles (`LC`) by name: the simple-line instructions
     /// that draw them.
     pub line_styles: HashMap<String, Vec<Instruction>>,
+    /// Symbols repeated along complex lines, by line style name.
+    pub line_symbols: HashMap<String, LineSymbol>,
+}
+
+/// A symbol repeated along a complex line.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LineSymbol {
+    /// Symbol name.
+    pub symbol: String,
+    /// Distance between copies, mm on the screen.
+    pub spacing_mm: f32,
 }
 
 /// An area pattern: hatching or dots in one colour.
@@ -97,6 +108,8 @@ struct PatternEntry {
 #[serde(deny_unknown_fields)]
 struct LineEntry {
     draw: String,
+    symbol: Option<String>,
+    spacing: Option<f32>,
 }
 
 #[derive(Deserialize)]
@@ -219,6 +232,14 @@ impl Library {
             {
                 return Err(format!("line {name}: only LS instructions"));
             }
+            if let Some(symbol) = l.symbol {
+                let spacing_mm = l.spacing.unwrap_or(20.0);
+                if spacing_mm < 2.0 {
+                    return Err(format!("line {name}: spacing below 2 mm"));
+                }
+                self.line_symbols
+                    .insert(name.clone(), LineSymbol { symbol, spacing_mm });
+            }
             self.line_styles.insert(name, ins);
         }
         Ok(())
@@ -275,6 +296,7 @@ impl Library {
             symbols: HashMap::new(),
             patterns: HashMap::new(),
             line_styles: HashMap::new(),
+            line_symbols: HashMap::new(),
         })
     }
 
@@ -302,7 +324,13 @@ impl Library {
         }
         self.symbols.extend(other.symbols);
         self.patterns.extend(other.patterns);
+        // A line style the other library defines is its own whole, so
+        // Recdis's symbols along it go too.
+        for name in other.line_styles.keys() {
+            self.line_symbols.remove(name);
+        }
         self.line_styles.extend(other.line_styles);
+        self.line_symbols.extend(other.line_symbols);
         if !other.lookup.is_empty() {
             self.lookup = other.lookup;
         }
@@ -345,6 +373,13 @@ mod tests {
                         "{} uses unknown line style {name}",
                         e.class
                     );
+                    if let Some(s) = lib.line_symbols.get(name) {
+                        assert!(
+                            lib.symbol(&s.symbol).is_some(),
+                            "line style {name} uses unknown symbol {}",
+                            s.symbol
+                        );
+                    }
                 }
                 let c = match i {
                     Instruction::AreaColour { colour, .. }

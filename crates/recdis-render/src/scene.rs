@@ -30,6 +30,10 @@ pub struct Vertex {
     pub colour: [f32; 4],
     /// Hidden when the display scale denominator is larger than this.
     pub scamin: f32,
+    /// Hidden when the display scale denominator is smaller than this (0
+    /// for never): symbols along lines come in sets, one per band of
+    /// scales, so their spacing stays near its size on the screen.
+    pub scamax: f32,
     /// Dashes: distance along the line in metres, then the dash and gap
     /// lengths in millimetres (gap 0 for a solid line).
     pub dash: [f32; 3],
@@ -178,6 +182,9 @@ impl Scene {
                     .first()
                     .map_or(Projected { x: 0.0, y: 0.0 }, |p| project(*p)),
                 Shape::Dot { pos, .. } | Shape::Glyph { pos, .. } => project(*pos),
+                Shape::LineGlyphs { points, .. } => points
+                    .first()
+                    .map_or(Projected { x: 0.0, y: 0.0 }, |p| project(*p)),
             });
             let rel = |p: &LonLat| {
                 let q = project(*p);
@@ -224,6 +231,7 @@ impl Scene {
                             half_width_mm: 0.0,
                             colour,
                             scamin,
+                            scamax: 0.0,
                             dash: [0.0; 3],
                             hatch,
                         }),
@@ -256,6 +264,7 @@ impl Scene {
                             half_width_mm: half,
                             colour,
                             scamin,
+                            scamax: 0.0,
                             dash: [v.advancement(), on, off],
                             hatch: [0.0; 3],
                         }),
@@ -282,11 +291,47 @@ impl Scene {
                             half_width_mm: 1.0,
                             colour,
                             scamin,
+                            scamax: 0.0,
                             dash: [0.0; 3],
                             hatch: [0.0; 3],
                         });
                     }
                     buf.indices.extend(indices.iter().map(|i| base + i));
+                }
+                Shape::LineGlyphs {
+                    points,
+                    glyph,
+                    spacing_mm,
+                    finest_scale,
+                } => {
+                    let (_, (offsets, indices)) = meshes
+                        .entry(Arc::as_ptr(glyph))
+                        .or_insert_with(|| (Arc::clone(glyph), glyph_mesh(glyph)));
+                    let o64 = (o.x, o.y);
+                    for (q, angle, scamin_k, scamax_k) in
+                        along(points, *spacing_mm, *finest_scale, o64)
+                            .into_iter()
+                            .filter(|c| c.3 <= scamin)
+                    {
+                        #[allow(clippy::cast_possible_truncation)]
+                        let base = buf.vertices.len() as u32;
+                        let (sin, cos) = angle.sin_cos();
+                        for off in offsets.iter() {
+                            // Symbol x along the line, y to its left.
+                            let r = [off[0] * cos - off[1] * sin, off[0] * sin + off[1] * cos];
+                            buf.vertices.push(Vertex {
+                                pos: q,
+                                normal: r,
+                                half_width_mm: 1.0,
+                                colour,
+                                scamin: scamin.min(scamin_k),
+                                scamax: scamax_k,
+                                dash: [0.0; 3],
+                                hatch: [0.0; 3],
+                            });
+                        }
+                        buf.indices.extend(indices.iter().map(|i| base + i));
+                    }
                 }
                 Shape::Dot { pos, diameter_mm } => {
                     #[allow(clippy::cast_possible_truncation)]
@@ -299,6 +344,7 @@ impl Scene {
                         half_width_mm: r,
                         colour,
                         scamin,
+                        scamax: 0.0,
                         dash: [0.0; 3],
                         hatch: [0.0; 3],
                     });
@@ -311,6 +357,7 @@ impl Scene {
                             half_width_mm: r,
                             colour,
                             scamin,
+                            scamax: 0.0,
                             dash: [0.0; 3],
                             hatch: [0.0; 3],
                         });
@@ -328,6 +375,88 @@ impl Scene {
             starts,
         }
     }
+}
+
+/// Most copies of a symbol along one line in one band of scales. Finer
+/// bands, which would need more, are left out: the finest band kept then
+/// shows at every larger scale, its copies further apart on the screen.
+const MAX_ALONG: usize = 400;
+
+/// Where copies of a symbol go along a line: for each band of scales
+/// (1:1 000, 1:2 000, 1:4 000 and so on, each from its scale divided by
+/// the square root of 2 to its scale times it), copies `spacing_mm` apart
+/// on the screen at that scale. Gives the position relative to `origin`,
+/// the line's direction (radians anticlockwise from east), and the
+/// band's largest and smallest scale denominators.
+fn along(
+    points: &[LonLat],
+    spacing_mm: f32,
+    finest_scale: u32,
+    origin: (f64, f64),
+) -> Vec<([f32; 2], f32, f32, f32)> {
+    let p: Vec<(f64, f64)> = points
+        .iter()
+        .map(|q| {
+            let q = project(*q);
+            (q.x - origin.0, q.y - origin.1)
+        })
+        .collect();
+    let seg: Vec<f64> = p
+        .windows(2)
+        .map(|w| (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1))
+        .collect();
+    let total: f64 = seg.iter().sum();
+    let Some(first) = points.first() else {
+        return Vec::new();
+    };
+    // Projected metres per screen millimetre at 1:1, here.
+    let k = 1e-3 / first.lat.to_radians().cos().max(0.01);
+    let mut bands = Vec::new();
+    for b in 0..15 {
+        let scale = 1000.0 * f64::from(1u32 << b);
+        if scale * 2f64.sqrt() < f64::from(finest_scale) {
+            continue;
+        }
+        let step = f64::from(spacing_mm) * k * scale;
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let n = (total / step).floor() as usize;
+        if n > MAX_ALONG {
+            continue;
+        }
+        if n == 0 {
+            break;
+        }
+        bands.push((scale, step, n));
+    }
+    let mut out = Vec::new();
+    for (i, &(scale, step, n)) in bands.iter().enumerate() {
+        let lo = if i == 0 { 0.0 } else { scale / 2f64.sqrt() };
+        let hi = scale * 2f64.sqrt();
+        // Centre the copies on the line.
+        let mut target = (total - step * (n as f64 - 1.0)) / 2.0;
+        let (mut at, mut s) = (0.0, 0);
+        for _ in 0..n {
+            while s < seg.len() && at + seg[s] < target {
+                at += seg[s];
+                s += 1;
+            }
+            let Some(&len) = seg.get(s) else { break };
+            let (a, b) = (p[s], p[s + 1]);
+            let t = if len > 0.0 { (target - at) / len } else { 0.0 };
+            #[allow(clippy::cast_possible_truncation)]
+            out.push((
+                [
+                    (a.0 + (b.0 - a.0) * t) as f32,
+                    (a.1 + (b.1 - a.1) * t) as f32,
+                ],
+                (b.1 - a.1).atan2(b.0 - a.0) as f32,
+                hi as f32,
+                lo as f32,
+            ));
+            target += step;
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -415,5 +544,32 @@ mod tests {
             );
         }
         assert_eq!(s.pieces(usize::MAX).len(), 1);
+    }
+
+    #[test]
+    fn symbols_along_keep_their_screen_spacing() {
+        let p = |lon, lat| LonLat { lon, lat };
+        // About 11 km along the equator.
+        let line = [p(0.0, 0.0), p(0.1, 0.0)];
+        let copies = along(&line, 10.0, 1000, (0.0, 0.0));
+        assert!(!copies.is_empty());
+        for scale in [5_000.0f32, 20_000.0, 300_000.0] {
+            let mut xs: Vec<f32> = copies
+                .iter()
+                .filter(|c| scale >= c.3 && scale <= c.2)
+                .map(|c| c.0[0])
+                .collect();
+            xs.sort_by(f32::total_cmp);
+            assert!(xs.len() > 1, "copies at 1:{scale}");
+            // Spacing on the screen, mm: within a factor of the square
+            // root of 2 of 10 mm.
+            let mm = (xs[1] - xs[0]) / scale * 1000.0;
+            assert!((7.0..=14.2).contains(&mm), "1:{scale}: {mm} mm");
+            // Along the line, facing east.
+            assert!(copies.iter().all(|c| c.1.abs() < 1e-6));
+        }
+        // At 1:2 000 the line would need more than MAX_ALONG copies, so the
+        // finest band (1:4 000) shows there too, its copies further apart.
+        assert!(copies.iter().any(|c| c.3 == 0.0));
     }
 }

@@ -15,7 +15,7 @@
 //!
 //! `recdis-tools render <folder> --centre LAT LON --scale N --out FILE.png
 //! [--size WxH] [--palette day|dusk|night] [--safety M]
-//! [--category base|standard|other] [--plain] [--dpi D]` draws the chart
+//! [--category base|standard|other] [--boundaries plain|symbolized] [--plain] [--dpi D]` draws the chart
 //! into a PNG without a window: S-52 portrayal with Recdis's open library,
 //! or the Phase 1 plain portrayal with `--plain`.
 //!
@@ -602,6 +602,14 @@ fn try_render(args: &[String]) -> Result<(), String> {
                     Some("standard") => DisplayCategory::Standard,
                     Some("other") => DisplayCategory::Other,
                     _ => return Err("category is base, standard or other".into()),
+                }
+            }
+            "--boundaries" => {
+                use recdis_portrayal::s52::settings::BoundaryStyle;
+                settings.boundaries = match it.next().map(String::as_str) {
+                    Some("plain") => BoundaryStyle::Plain,
+                    Some("symbolized" | "symbolised") => BoundaryStyle::Symbolized,
+                    _ => return Err("boundaries is plain or symbolized".into()),
                 }
             }
             "--plain" => plain = true,

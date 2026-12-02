@@ -770,7 +770,7 @@ table = "LINES"
 priority = 4
 category = "other"
 group = 34070
-draw = "LS(DASH,2,CHMGD)"
+draw = "LC(CBLSUB06)"
 
 [[entry]]
 class = "PIPSOL"
@@ -1553,3 +1553,45 @@ priority = 3
 category = "other"
 group = 34020
 draw = "AP(ICEARE04);LS(DASH,1,CHGRF)"
+
+# Symbolised boundaries: the same areas with symbols along the edge.
+
+[[entry]]
+class = "RESARE"
+table = "SYMBOLIZED_BOUNDARIES"
+priority = 6
+category = "standard"
+group = 26010
+draw = "LC(RESARE51);CS(R_RESARE01)"
+
+[[entry]]
+class = "ACHARE"
+table = "SYMBOLIZED_BOUNDARIES"
+priority = 6
+category = "standard"
+group = 26220
+draw = "LC(ACHARE51);SY(ACHARE02)"
+
+[[entry]]
+class = "CTNARE"
+table = "SYMBOLIZED_BOUNDARIES"
+priority = 4
+category = "standard"
+group = 26050
+draw = "SY(CTNARE51);LC(CTNARE51)"
+
+[[entry]]
+class = "CBLARE"
+table = "SYMBOLIZED_BOUNDARIES"
+priority = 3
+category = "standard"
+group = 26250
+draw = "LC(CBLARE51)"
+
+[[entry]]
+class = "PIPARE"
+table = "SYMBOLIZED_BOUNDARIES"
+priority = 3
+category = "standard"
+group = 26240
+draw = "LC(PIPARE51)"

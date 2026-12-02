@@ -150,6 +150,22 @@ pub enum Shape {
         /// The pattern.
         hatch: Hatch,
     },
+    /// A symbol repeated along a line, its spacing kept in millimetres on
+    /// the screen, each copy turned to the line's direction: the symbol's
+    /// x axis along the line, its y axis to the left of it. Area
+    /// boundaries come with the area's inside on the left.
+    LineGlyphs {
+        /// Points of the line.
+        points: Vec<LonLat>,
+        /// The symbol part.
+        glyph: Arc<Glyph>,
+        /// Distance between copies, mm.
+        spacing_mm: f32,
+        /// Largest display scale (smallest denominator) the copies are
+        /// laid out for; at larger scales they spread further apart. Keeps
+        /// the count down: the cell's compilation scale over 4 is enough.
+        finest_scale: u32,
+    },
     /// A filled dot of a given diameter in millimetres on the screen.
     Dot {
         /// Centre.
