@@ -52,3 +52,34 @@ out-of-memory:
 | `iso8211_header` | 1,691,696,820 | 149 | 68 inputs |
 | `s57_cell` | 36,776,712 | 2,876 | 1,796 inputs |
 | `catalog` | 289,322,007 | 1,206 | 1,226 inputs |
+
+## S-64 loading tests
+
+The S-64 unencrypted test data set (edition 3.0.2) checks how an ECDIS
+loads base cells, updates, new editions, re-issues and cancellations. With
+the data unzipped anywhere outside git (for example `s64/` next to the
+repository, which is ignored), run:
+
+```sh
+cargo build --release -p recdis-tools
+scripts/s64-loading.sh path/to/S-64_e3.0.2_ENC_Unencrypted_TDS
+```
+
+Each test starts from an empty chart library, installs the 2.1.1 base cells
+and imports the test's exchange sets in order with `recdis-tools import`. It
+prints what became of every file. Results on 2026-12-02:
+
+| Test | Recdis |
+| --- | --- |
+| 2.1.1 Power up | 6 cells installed |
+| 2.1.5 Corrupt data | GB5X01NE refused: CRC does not match the catalogue |
+| 2.2.1 Corrupt update | 001 applied; 002 refused (CRC); 003 to 005 refused as out of sequence |
+| 2.2.2 Loading of updates | 001 to 005 applied |
+| 2.2.3 Invalid sequence | 004 refused before 003 (out of sequence). In this set 003 and 004 carry each other's contents (compared with 2.2.2), so after 003 the set's 004 does not apply and is refused |
+| 2.2.4 / 2.2.5 New edition | Edition 2 replaces edition 1; the old edition 1 update is refused; the edition 2 update 001 is applied |
+| 2.2.6 Re-issue | The re-issue (edition 1 with updates to 003) replaces the cell; 001 is reported as already applied; 004 applies on top |
+| 2.2.7 Cancellation | GB4X0000 cancelled and removed |
+
+The display tests (sections 3 to 7) all open. `recdis-tools coverage` on
+them still lists 101 object classes without a look-up entry, shown as
+question marks.

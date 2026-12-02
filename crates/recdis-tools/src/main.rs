@@ -29,6 +29,12 @@
 //! also prints every point feature of a class with its position and
 //! attributes.
 //!
+//! `recdis-tools import <library> <exchange-set>...` imports exchange sets
+//! into a chart library folder, in the order given, and prints what became
+//! of every file (installed, updated, new edition, re-issue, cancelled or
+//! refused and why). Run it with the S-64 test data sets in their test
+//! order to check the S-64 loading tests.
+//!
 //! `recdis-tools symbols --out FILE.png [--palette day|dusk|night]
 //! [--dpi D]` draws every symbol of the open library, with examples of the
 //! generated buoys and beacons, each labelled with its name.
@@ -43,6 +49,61 @@ use recdis_s57::geometry::{self, Geometry, LonLat};
 use recdis_s57::s57::{self, UpdateInstruction, VectorKind};
 use recdis_s57::update;
 
+/// `recdis-tools import`: imports exchange sets into a chart library.
+fn import(args: &[String]) -> ExitCode {
+    let Some((root, sets)) = args.split_first() else {
+        return usage();
+    };
+    if sets.is_empty() {
+        return usage();
+    }
+    let lib = match recdis_chart::ChartLibrary::open(std::path::Path::new(root)) {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let mut refused = 0;
+    for set in sets {
+        println!("== {set}");
+        match lib.import(std::path::Path::new(set)) {
+            Ok(report) => {
+                if report.items.is_empty() {
+                    println!("   no cell files found");
+                }
+                for i in &report.items {
+                    let file = i
+                        .file
+                        .file_name()
+                        .map_or_else(String::new, |f| f.to_string_lossy().into_owned());
+                    println!("   {file:<14} {}", i.outcome);
+                }
+                refused += report.refused().count();
+            }
+            Err(e) => {
+                println!("   import failed: {e}");
+                refused += 1;
+            }
+        }
+    }
+    match lib.cells() {
+        Ok(cells) => {
+            println!("== library");
+            for c in cells {
+                if let Some(i) = lib.installed(&c) {
+                    println!("   {c:<14} edition {} update {}", i.edition, i.update);
+                }
+            }
+        }
+        Err(e) => eprintln!("{e}"),
+    }
+    if refused > 0 {
+        println!("{refused} file(s) refused");
+    }
+    ExitCode::SUCCESS
+}
+
 fn usage() -> ExitCode {
     eprintln!(
         "usage: recdis-tools s57-info [--updates] [--records|--geometry|--attributes] <file.000>"
@@ -55,6 +116,7 @@ fn usage() -> ExitCode {
     eprintln!("       recdis-tools coverage <folder> [--prefix US5] [--list CLASS]");
     eprintln!("       recdis-tools symbols --out FILE.png [--palette day|dusk|night] [--dpi D]");
     eprintln!("       recdis-tools pick <folder> --at LAT LON [--scale N] [--meta]");
+    eprintln!("       recdis-tools import <library> <exchange-set>...");
     ExitCode::from(2)
 }
 
@@ -68,6 +130,9 @@ fn main() -> ExitCode {
     }
     if cmd == "render" {
         return render(rest);
+    }
+    if cmd == "import" {
+        return import(rest);
     }
     if cmd == "pick" {
         return match try_pick(rest) {
@@ -188,7 +253,7 @@ fn s57_info(
     println!("Issued         {}", d.issue_date);
     println!("Usage band     {}", d.intended_usage);
     println!("Agency         {}", d.agency);
-    if d.update > 0 {
+    if d.is_update() {
         println!("Parameters     from the base cell (update files carry no DSPM)");
     } else {
         println!("Scale          1:{}", d.compilation_scale);
@@ -216,7 +281,7 @@ fn s57_info(
         *classes.entry(name).or_default() += 1;
     }
     println!("\nFeatures       {}", cell.features.len());
-    if d.update > 0 {
+    if d.is_update() {
         let n = |u: UpdateInstruction| cell.features.iter().filter(|f| f.ruin == u).count();
         println!(
             "  insert {}, delete {}, modify {}",
@@ -359,17 +424,27 @@ fn chart_store(args: &[String]) -> ExitCode {
     if load_all {
         let started = std::time::Instant::now();
         let mut features = 0;
+        let mut loaded = 0;
         for c in store.cells() {
             match store.load(&c.name) {
-                Ok(d) => features += d.features.len(),
+                Ok(d) => {
+                    features += d.features.len();
+                    loaded += 1;
+                }
                 Err(e) => {
                     failed = true;
                     println!("Failed {}: {e}", c.name);
                 }
             }
         }
+        let total = store.cells().len();
         println!(
-            "Loaded every cell: {features} features in {:.1} s",
+            "Loaded {}: {features} features in {:.1} s",
+            if loaded == total {
+                "every cell".to_string()
+            } else {
+                format!("{loaded} of {total} cells")
+            },
             started.elapsed().as_secs_f64()
         );
     }

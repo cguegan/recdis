@@ -171,9 +171,10 @@ pub struct Report {
 /// in words, enumerated values decoded, units added, dates formatted.
 pub fn describe(feature: &Feature) -> Report {
     let cat = Catalogue::builtin();
-    let class_name = cat
-        .class_by_acronym(&feature.class)
-        .map_or_else(|| feature.class.clone(), |c| c.name.clone());
+    let class_name = cat.class_by_acronym(&feature.class).map_or_else(
+        || unknown("object class", "OBJL", &feature.class),
+        |c| c.name.clone(),
+    );
     let title = match feature.attribute("OBJNAM").and_then(AttributeValue::as_str) {
         Some(n) if !n.is_empty() => format!("{class_name}: {n}"),
         _ => class_name,
@@ -183,7 +184,8 @@ pub fn describe(feature: &Feature) -> Report {
         .iter()
         .map(|a| {
             let def = cat.attribute_by_acronym(&a.code);
-            let name = def.map_or_else(|| a.code.clone(), |d| d.name.clone());
+            let name =
+                def.map_or_else(|| unknown("attribute", "ATTL", &a.code), |d| d.name.clone());
             (name, value_text(cat, &a.code, &a.value))
         })
         .collect();
@@ -191,6 +193,17 @@ pub fn describe(feature: &Feature) -> Report {
         title,
         class: feature.class.clone(),
         rows,
+    }
+}
+
+/// The name shown for a class or attribute code the catalogue does not
+/// hold: cells reading as plain numbers are codes no catalogue defines
+/// (S-64 test 3.2).
+fn unknown(what: &str, field: &str, code: &str) -> String {
+    if code.bytes().all(|b| b.is_ascii_digit()) {
+        format!("Unknown {what} ({field} {code})")
+    } else {
+        format!("{code} ({what} not in the catalogue)")
     }
 }
 
@@ -389,5 +402,22 @@ mod tests {
         assert_eq!(row("Scale minimum"), "1:89 999");
         assert_eq!(row("Source date"), "2019-03-01");
         assert_eq!(row("Vertical clearance"), "19.5 m");
+    }
+
+    #[test]
+    fn names_codes_the_catalogue_lacks() {
+        // S-64 test 3.2: OBJL 999, ATTL 777 and BOYSHP 555.
+        let f = feature(
+            "999",
+            Geometry::None,
+            vec![
+                ("777", AttributeValue::Integer(3)),
+                ("BOYSHP", AttributeValue::Enumeration(555)),
+            ],
+        );
+        let r = describe(&f);
+        assert_eq!(r.title, "Unknown object class (OBJL 999)");
+        assert_eq!(r.rows[0].0, "Unknown attribute (ATTL 777)");
+        assert_eq!(r.rows[1].1, "555 (not in the catalogue)");
     }
 }

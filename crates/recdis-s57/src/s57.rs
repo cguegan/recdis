@@ -236,8 +236,13 @@ pub struct DatasetInfo {
     pub name: String,
     /// Edition number (EDTN).
     pub edition: u32,
-    /// Update number (UPDN), 0 for a base cell.
+    /// Update number (UPDN), 0 for a base cell. A re-issue is a base cell
+    /// with the number of the last update it includes.
     pub update: u32,
+    /// Exchange purpose (EXPP): 1 for a new data set (a base cell, new
+    /// edition or re-issue), 2 for a revision (an update file). 0 when the
+    /// field is missing.
+    pub exchange_purpose: u8,
     /// Update application date (UADT), `YYYYMMDD`.
     pub update_date: String,
     /// Issue date (ISDT), `YYYYMMDD`.
@@ -265,6 +270,19 @@ pub struct DatasetInfo {
     pub comf: u32,
     /// 3-D (sounding) multiplication factor (SOMF).
     pub somf: u32,
+}
+
+impl DatasetInfo {
+    /// Whether this is an update file (EXPP 2), not a base cell. A re-issue
+    /// is a base cell although its update number is above 0. Without EXPP
+    /// the update number decides.
+    pub fn is_update(&self) -> bool {
+        match self.exchange_purpose {
+            2 => true,
+            1 => false,
+            _ => self.update > 0,
+        }
+    }
 }
 
 /// One S-57 file: dataset description, features and vectors.
@@ -438,6 +456,7 @@ fn read_dataset(rec: &Record) -> Result<DatasetInfo, S57Error> {
         name: text(dsid, "DSNM"),
         edition: text(dsid, "EDTN").trim().parse().unwrap_or(0),
         update: text(dsid, "UPDN").trim().parse().unwrap_or(0),
+        exchange_purpose: opt_uint(dsid, "EXPP"),
         update_date: text(dsid, "UADT"),
         issue_date: text(dsid, "ISDT"),
         intended_usage: opt_uint(dsid, "INTU"),
@@ -640,7 +659,7 @@ pub fn read_cell(bytes: &[u8]) -> Result<CellFile, S57Error> {
             cell.features.push(read_feature(&rec, frid)?);
         } else if let Some(vrid) = rec.field("VRID") {
             let v = read_vector(&rec, vrid)?;
-            if cell.dataset.update > 0 {
+            if cell.dataset.is_update() {
                 cell.vector_updates.push(v);
             } else if let Some(old) = cell.vectors.insert(v.key, v) {
                 return Err(S57Error::DuplicateVector(old.key));
@@ -649,11 +668,31 @@ pub fn read_cell(bytes: &[u8]) -> Result<CellFile, S57Error> {
         // Other records (for example catalogue CATD) are not part of a cell.
     }
     // Update files carry no DSPM; they use the COMF and SOMF of their base cell.
-    if cell.dataset.comf == 0 && cell.dataset.update == 0 {
+    if cell.dataset.comf == 0 && !cell.dataset.is_update() {
         return Err(S57Error::Missing {
             tag: "DSPM",
             label: "",
         });
     }
     Ok(cell)
+}
+
+#[cfg(test)]
+mod dataset_tests {
+    use super::DatasetInfo;
+
+    #[test]
+    fn a_reissue_is_a_base_cell() {
+        let info = |exchange_purpose, update| DatasetInfo {
+            exchange_purpose,
+            update,
+            ..DatasetInfo::default()
+        };
+        // A re-issue: EXPP 1 (new) with the number of its last update.
+        assert!(!info(1, 3).is_update());
+        assert!(info(2, 3).is_update());
+        assert!(!info(1, 0).is_update());
+        // Without EXPP the update number decides.
+        assert!(info(0, 1).is_update());
+    }
 }

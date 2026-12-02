@@ -183,7 +183,7 @@ fn update_number(path: &Path) -> Option<u32> {
 
 /// Finds the exchange set catalogue: `CATALOG.031` in `root` or in
 /// `root/ENC_ROOT`, whatever the case of the name.
-fn find_catalog(root: &Path) -> Option<PathBuf> {
+pub(crate) fn find_catalog(root: &Path) -> Option<PathBuf> {
     for dir in [root.to_path_buf(), root.join("ENC_ROOT")] {
         let Ok(entries) = std::fs::read_dir(&dir) else {
             continue;
@@ -245,14 +245,25 @@ impl ChartStore {
                 bases
                     .into_iter()
                     .map(|b| {
-                        let mut updates = Vec::new();
-                        for i in 1..1000 {
-                            let p = b.with_extension(format!("{i:03}"));
-                            if !p.exists() {
-                                break;
-                            }
-                            updates.push(CellFileRef { path: p, crc: None });
-                        }
+                        // Every update file next to the base, in order. A
+                        // re-issued base already holds its first updates,
+                        // so its own files may start later than .001.
+                        let stem = b.file_stem().map(std::ffi::OsStr::to_os_string);
+                        let mut numbered: Vec<(u32, PathBuf)> = b
+                            .parent()
+                            .and_then(|d| std::fs::read_dir(d).ok())
+                            .into_iter()
+                            .flatten()
+                            .flatten()
+                            .map(|e| e.path())
+                            .filter(|p| p.file_stem().map(std::ffi::OsStr::to_os_string) == stem)
+                            .filter_map(|p| update_number(&p).filter(|n| *n > 0).map(|n| (n, p)))
+                            .collect();
+                        numbered.sort();
+                        let updates = numbered
+                            .into_iter()
+                            .map(|(_, path)| CellFileRef { path, crc: None })
+                            .collect();
                         (CellFileRef { path: b, crc: None }, updates, None)
                     })
                     .collect()
@@ -312,7 +323,7 @@ impl ChartStore {
         let mut bases = BTreeMap::new();
         let mut updates: BTreeMap<PathBuf, Vec<(u32, CellFileRef)>> = BTreeMap::new();
         for e in entries.iter().filter(|e| e.is_cell()) {
-            let p = root.join(&e.file);
+            let p = crate::library::resolve_case(&root.join(&e.file));
             let Some(n) = update_number(&p) else {
                 continue;
             };
