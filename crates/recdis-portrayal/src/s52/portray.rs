@@ -55,9 +55,13 @@ fn scamin(f: &Feature) -> Option<u32> {
         .map(|v| v as u32)
 }
 
-/// Line work of a feature: line strings, or the rings of areas.
-fn lines(g: &Geometry) -> Vec<&Vec<LonLat>> {
-    match g {
+/// Line work of a feature: line strings, the visible parts of an area's
+/// boundary when some are hidden, or else the rings of areas.
+fn lines(f: &Feature) -> Vec<&Vec<LonLat>> {
+    if let Some(b) = &f.boundary {
+        return b.iter().collect();
+    }
+    match &f.geometry {
         Geometry::Lines(l) => l.iter().collect(),
         Geometry::Area(polys) => polys
             .iter()
@@ -203,7 +207,7 @@ impl Painter<'_> {
                     LinePattern::Dot => Some(Dash::DOTTED),
                 };
                 let c = resolve(self.lib, colour, 0);
-                for l in lines(&f.geometry) {
+                for l in lines(f) {
                     self.push(
                         priority,
                         Rank::Line,
@@ -249,7 +253,7 @@ impl Painter<'_> {
                 let Some(sym) = self.symbol(&ls.symbol) else {
                     return;
                 };
-                for points in inside_left(&f.geometry) {
+                for points in inside_left(f) {
                     for (token, transparency, glyph) in &sym.parts {
                         let c = resolve(self.lib, token, *transparency);
                         self.push(
@@ -418,7 +422,15 @@ pub fn portray(cells: &[&Dataset], lib: &Library, s: &MarinerSettings) -> Displa
 /// The lines of a feature for symbols along them: line features as they
 /// are, area rings turned so the area's inside is on the left (exterior
 /// rings anticlockwise, holes clockwise).
-fn inside_left(g: &Geometry) -> Vec<Vec<LonLat>> {
+fn inside_left(f: &Feature) -> Vec<Vec<LonLat>> {
+    if let Some(b) = &f.boundary {
+        // S-57 boundaries have the area on their right.
+        return b
+            .iter()
+            .map(|l| l.iter().rev().copied().collect())
+            .collect();
+    }
+    let g = &f.geometry;
     fn signed_area(r: &[LonLat]) -> f64 {
         r.iter()
             .zip(r.iter().cycle().skip(1))
@@ -481,6 +493,7 @@ mod tests {
                 .collect(),
             geometry,
             relations: Vec::new(),
+            boundary: None,
         }
     }
 
@@ -589,11 +602,35 @@ mod tests {
             exterior: vec![p(0.0, 0.0), p(0.0, 1.0), p(1.0, 1.0), p(1.0, 0.0)],
             holes: vec![vec![p(0.4, 0.4), p(0.6, 0.4), p(0.6, 0.6), p(0.4, 0.6)]],
         };
-        let rings = inside_left(&Geometry::Area(vec![poly]));
+        let rings = inside_left(&feature(
+            "RESARE",
+            Primitive::Area,
+            &[],
+            Geometry::Area(vec![poly]),
+        ));
         // Exterior now runs east along the bottom edge first (anticlockwise).
         assert_eq!(rings[0][0], p(1.0, 0.0));
         assert_eq!(rings[0][1], p(1.0, 1.0));
         // Hole runs clockwise.
         assert_eq!(rings[1][1], p(0.6, 0.6));
+    }
+
+    #[test]
+    fn hidden_edges_are_not_drawn() {
+        let mut f = feature(
+            "RESARE",
+            Primitive::Area,
+            &[],
+            Geometry::Area(vec![square(0.0, 1.0)]),
+        );
+        let p = |lon, lat| LonLat { lon, lat };
+        // Only the west side shows; S-57 runs it with the area on its
+        // right, so northward.
+        f.boundary = Some(vec![vec![p(0.0, 0.0), p(0.0, 1.0)]]);
+        let l = lines(&f);
+        assert_eq!(l.len(), 1);
+        assert_eq!(l[0].len(), 2);
+        // Turned for symbols: the area (east) on the left, so southward.
+        assert_eq!(inside_left(&f)[0][0], p(0.0, 1.0));
     }
 }
