@@ -83,3 +83,27 @@ prints what became of every file. Results on 2026-12-02:
 The display tests (sections 3 to 7) all open, and `recdis-tools coverage`
 finds a look-up entry for every feature in them (and in the NOAA Florida
 set). New objects (NEWOBJ) draw their own SYMINS symbology.
+
+## S-64 encrypted (S-63) tests
+
+`scripts/s64-encrypted.sh path/to/S-64_e3.0.2_ENC_Encrypted_TDS` runs each
+test in a fresh library with the S-63 test hardware identifier `12345`,
+installing every `PERMIT.TXT` before the cells beside or below it. Results
+on 2026-12-02 (S-63 signatures are not checked yet):
+
+| Test | Recdis |
+| --- | --- |
+| 2a | empty permit file: nothing installed, reported |
+| 2b | a 7-character cell name: that permit refused as malformed; its cell refused for want of a permit |
+| 2c | a permit whose check value fails is refused |
+| 2d to 2g | permits installed; expired subscriptions reported as warnings, the cells stay usable |
+| 4a to 4f, 5a to 5f | every cell with a permit decrypts and loads (authentication still to do) |
+| 6a, 6e | cells decrypt and load |
+| 6b | no permit file: cells refused |
+| 6c | three cells do not open with their permit keys: refused |
+| 6d | two files whose decrypted CRC does not match the catalogue: refused, with the updates that depend on them |
+| 7a to 7k | bases, updates and new editions handled as in the unencrypted tests; cells without a permit refused |
+| 8a to 8c | multi-volume and media sets load |
+
+A supplier may move a cell to a new key with a new permit. Recdis keeps the
+older permits, so cells installed under an earlier key still open.

@@ -16,3 +16,13 @@ stay secret, so it cannot be in open source code.
 ## Consequences
 - The key never enters the main process or the open repository.
 - The same door serves the S-100 Part 15 protection scheme later.
+
+## Addendum, 2026-12-02: the S-63 algorithms are open
+
+Only the M_KEY (and the HW_ID it yields) is secret. The rest of S-63 is
+published: cell permits, cell keys, Blowfish decryption of the zipped cell,
+and the CRC of the decrypted cell. `recdis-s63` implements that part in
+open code. An approved build runs it inside the closed provider process,
+which adds the M_KEY and keeps the HW_ID, so neither enters the main
+process. Open builds can pass a HW_ID directly, which the S-64 test data
+needs: its permits are issued for the published S-63 test HW_ID `12345`.

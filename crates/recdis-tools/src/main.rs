@@ -35,6 +35,11 @@
 //! refused and why). Run it with the S-64 test data sets in their test
 //! order to check the S-64 loading tests.
 //!
+//! Commands that read cells take `--hw-id ID` to decrypt S-63 cells for
+//! that hardware identifier (the S-64 test data uses `12345`), and
+//! `--permits FILE` (repeatable) to install cell permit files. `import`
+//! also installs the `PERMIT.TXT` found at the top of each exchange set.
+//!
 //! `recdis-tools symbols --out FILE.png [--palette day|dusk|night]
 //! [--dpi D]` draws every symbol of the open library, with examples of the
 //! generated buoys and beacons, each labelled with its name.
@@ -57,16 +62,48 @@ fn import(args: &[String]) -> ExitCode {
     if sets.is_empty() {
         return usage();
     }
-    let lib = match recdis_chart::ChartLibrary::open(std::path::Path::new(root)) {
-        Ok(l) => l,
-        Err(e) => {
-            eprintln!("{e}");
-            return ExitCode::FAILURE;
-        }
-    };
+    let mut lib =
+        match recdis_chart::ChartLibrary::open_with(std::path::Path::new(root), decryptor()) {
+            Ok(l) => l,
+            Err(e) => {
+                eprintln!("{e}");
+                return ExitCode::FAILURE;
+            }
+        };
     let mut refused = 0;
     for set in sets {
         println!("== {set}");
+        let permit = std::path::Path::new(set).join("PERMIT.TXT");
+        if protection().hw_id.is_some() && permit.is_file() {
+            match std::fs::read_to_string(&permit)
+                .map_err(|e| e.to_string())
+                .and_then(|t| lib.install_permits(&t).map_err(|e| e.to_string()))
+            {
+                Ok(r) => {
+                    println!(
+                        "   PERMIT.TXT     {} permit(s) installed",
+                        r.installed.len()
+                    );
+                    for (what, why) in &r.refused {
+                        refused += 1;
+                        println!("   permit refused {what}: {why}");
+                    }
+                    for w in &r.warnings {
+                        println!("   permit warning {w}");
+                    }
+                }
+                Err(e) => {
+                    refused += 1;
+                    println!("   PERMIT.TXT     refused: {e}");
+                }
+            }
+        }
+        // A folder holding only a permit file installs the permits.
+        let dir = std::path::Path::new(set);
+        if permit.is_file() && !dir.join("ENC_ROOT").is_dir() && !dir.join("CATALOG.031").is_file()
+        {
+            continue;
+        }
         match lib.import(std::path::Path::new(set)) {
             Ok(report) => {
                 if report.items.is_empty() {
@@ -120,8 +157,84 @@ fn usage() -> ExitCode {
     ExitCode::from(2)
 }
 
+/// The protection options given on the command line.
+#[derive(Debug, Default)]
+struct Protection {
+    hw_id: Option<String>,
+    permits: Vec<String>,
+}
+
+static PROTECTION: std::sync::OnceLock<Protection> = std::sync::OnceLock::new();
+
+fn protection() -> &'static Protection {
+    PROTECTION.get_or_init(Protection::default)
+}
+
+/// Takes `--hw-id` and `--permits` out of the arguments.
+fn take_protection(args: Vec<String>) -> Result<Vec<String>, String> {
+    let mut p = Protection::default();
+    let mut rest = Vec::new();
+    let mut it = args.into_iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--hw-id" => p.hw_id = Some(it.next().ok_or("--hw-id needs a value")?),
+            "--permits" => p.permits.push(it.next().ok_or("--permits needs a file")?),
+            _ => rest.push(a),
+        }
+    }
+    if !p.permits.is_empty() && p.hw_id.is_none() {
+        return Err("--permits needs --hw-id".into());
+    }
+    let _ = PROTECTION.set(p);
+    Ok(rest)
+}
+
+/// The protection provider the options ask for: S-63 with a hardware
+/// identifier, or unencrypted cells only.
+fn decryptor() -> Box<dyn recdis_protection::CellDecryptor> {
+    use recdis_protection::CellDecryptor;
+    let p = protection();
+    let Some(hw) = p.hw_id.as_deref() else {
+        return Box::new(recdis_protection::UnencryptedOnly);
+    };
+    let Some(hw) = recdis_s63::HwId::parse(hw) else {
+        eprintln!("--hw-id: a hardware identifier is 5 letters or digits");
+        std::process::exit(2);
+    };
+    let mut d = recdis_s63::S63Decryptor::new(hw);
+    for f in &p.permits {
+        match std::fs::read_to_string(f)
+            .map_err(|e| e.to_string())
+            .and_then(|t| d.install_permits(&t).map_err(|e| e.to_string()))
+        {
+            Ok(n) => eprintln!("{f}: {n} permit(s) installed"),
+            Err(e) => eprintln!("{f}: {e}"),
+        }
+    }
+    Box::new(d)
+}
+
+/// Opens a folder of cells with the protection options.
+fn open_store(
+    root: &std::path::Path,
+) -> Result<
+    (
+        recdis_chart::ChartStore,
+        Vec<recdis_chart::store::OpenIssue>,
+    ),
+    recdis_chart::StoreError,
+> {
+    recdis_chart::ChartStore::open_with(root, decryptor())
+}
+
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args = match take_protection(std::env::args().skip(1).collect()) {
+        Ok(a) => a,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::from(2);
+        }
+    };
     let Some((cmd, rest)) = args.split_first() else {
         return usage();
     };
@@ -374,7 +487,6 @@ fn print_attributes(cell: &s57::CellFile) -> ExitCode {
 }
 
 fn chart_store(args: &[String]) -> ExitCode {
-    use recdis_chart::ChartStore;
     use recdis_model::{BBox, UsageBand};
 
     let Some((root, rest)) = args.split_first() else {
@@ -399,7 +511,7 @@ fn chart_store(args: &[String]) -> ExitCode {
         }
     }
     let started = std::time::Instant::now();
-    let (store, issues) = match ChartStore::open(std::path::Path::new(root)) {
+    let (store, issues) = match open_store(std::path::Path::new(root)) {
         Ok(s) => s,
         Err(e) => {
             eprintln!("{e}");
@@ -494,7 +606,6 @@ fn write_png(out: &str, img: &recdis_render::Image) -> Result<(), String> {
 /// Prints the pick report at a position: what the app shows on a click.
 /// The cells are the ones shown at `--scale`, the tolerance 3 mm on screen.
 fn try_pick(args: &[String]) -> Result<(), String> {
-    use recdis_chart::ChartStore;
     use recdis_portrayal::pick::{describe, pick};
 
     let mut root = None;
@@ -517,7 +628,7 @@ fn try_pick(args: &[String]) -> Result<(), String> {
     }
     let root = root.ok_or("pick needs a folder")?;
     let (lat, lon) = at.ok_or("pick needs --at LAT LON")?;
-    let (store, _) = ChartStore::open(std::path::Path::new(&root)).map_err(|e| e.to_string())?;
+    let (store, _) = open_store(std::path::Path::new(&root)).map_err(|e| e.to_string())?;
     let d = 0.001;
     let sel = store.select(
         recdis_model::geometry::BBox::new(lat - d, lon - d, lat + d, lon + d),
@@ -548,7 +659,6 @@ fn try_pick(args: &[String]) -> Result<(), String> {
 
 /// Counts features with no look-up entry of their own.
 fn try_coverage(args: &[String]) -> Result<(), String> {
-    use recdis_chart::ChartStore;
     use recdis_portrayal::s52::library::Library;
     use recdis_portrayal::s52::lookup::Table;
     use recdis_portrayal::s52::settings::MarinerSettings;
@@ -566,7 +676,7 @@ fn try_coverage(args: &[String]) -> Result<(), String> {
         }
     }
     let root = root.ok_or("coverage needs a folder")?;
-    let (store, _) = ChartStore::open(std::path::Path::new(&root)).map_err(|e| e.to_string())?;
+    let (store, _) = open_store(std::path::Path::new(&root)).map_err(|e| e.to_string())?;
     let lib = Library::builtin();
     let settings = MarinerSettings::default();
     let mut missing: BTreeMap<(String, String), usize> = BTreeMap::new();
@@ -686,7 +796,6 @@ fn try_symbols(args: &[String]) -> Result<(), String> {
 }
 
 fn try_render(args: &[String]) -> Result<(), String> {
-    use recdis_chart::ChartStore;
     use recdis_model::LonLat;
     use recdis_portrayal::s52::library::Library;
     use recdis_portrayal::s52::settings::{DisplayCategory, MarinerSettings};
@@ -768,7 +877,7 @@ fn try_render(args: &[String]) -> Result<(), String> {
         height_px: h,
         px_per_mm: dpi / 25.4,
     };
-    let (store, _) = ChartStore::open(std::path::Path::new(root)).map_err(|e| e.to_string())?;
+    let (store, _) = open_store(std::path::Path::new(root)).map_err(|e| e.to_string())?;
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let sel = store.select(view.bbox(), scale as u32);
     let cells = sel

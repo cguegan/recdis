@@ -1,0 +1,22 @@
+[package]
+name = "recdis-s63"
+description = "Open implementation of the IHO S-63 data protection scheme: cell permits, cell keys, decryption. The manufacturer key stays outside."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[package.metadata.recdis]
+# Architecture layer: a crate may depend only on crates in the same or a lower layer.
+layer = 0
+
+[dependencies]
+recdis-protection = { path = "../recdis-protection" }
+blowfish = "0.9"
+miniz_oxide = "0.8"
+crc32fast = "1"
+
+[lints]
+workspace = true
