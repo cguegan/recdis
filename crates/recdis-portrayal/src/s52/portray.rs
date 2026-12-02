@@ -7,13 +7,13 @@ use super::csp::{self, CellContext};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use super::instruction::{Instruction, Rotation, TextSource, TextStyle};
+use super::instruction::{Instruction, LinePattern, Rotation, TextSource, TextStyle};
 use super::library::Library;
 use super::lookup::Table;
 use super::settings::MarinerSettings;
 use super::symbols::Symbol;
 use super::text;
-use crate::display::{ColourToken, DisplayList, DrawItem, Palette, Rgba, Shape};
+use crate::display::{ColourToken, Dash, DisplayList, DrawItem, Palette, Rgba, Shape};
 
 /// Body size of sounding figures, mm.
 const SOUNDING_MM: f32 = 3.0;
@@ -190,8 +190,16 @@ impl Painter<'_> {
                     }
                 }
             }
-            Instruction::SimpleLine { width, colour, .. } => {
-                // Dashes and dots come with the line style renderer.
+            Instruction::SimpleLine {
+                pattern,
+                width,
+                colour,
+            } => {
+                let dash = match pattern {
+                    LinePattern::Solid => None,
+                    LinePattern::Dash => Some(Dash::DASHED),
+                    LinePattern::Dot => Some(Dash::DOTTED),
+                };
                 let c = resolve(self.lib, colour, 0);
                 for l in lines(&f.geometry) {
                     self.push(
@@ -202,6 +210,7 @@ impl Painter<'_> {
                         Shape::Line {
                             points: l.clone(),
                             width_mm: f32::from(*width) * LINE_UNIT_MM,
+                            dash,
                         },
                     );
                 }

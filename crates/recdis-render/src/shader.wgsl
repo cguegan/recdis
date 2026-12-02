@@ -25,11 +25,14 @@ struct VertexIn {
     @location(2) half_width_mm: f32,
     @location(3) colour: vec4<f32>,
     @location(4) scamin: f32,
+    // Metres along the line, dash and gap in mm (gap 0: solid).
+    @location(5) dash: vec3<f32>,
 };
 
 struct VertexOut {
     @builtin(position) clip: vec4<f32>,
     @location(0) colour: vec4<f32>,
+    @location(1) dash: vec3<f32>,
 };
 
 @vertex
@@ -44,11 +47,21 @@ fn vs_main(v: VertexIn) -> VertexOut {
         out.clip = vec4<f32>(2.0, 2.0, 2.0, 1.0);
     }
     out.colour = v.colour;
+    out.dash = v.dash;
     return out;
 }
 
 @fragment
 fn fs_main(v: VertexOut) -> @location(0) vec4<f32> {
+    if (v.dash.z > 0.0) {
+        // Dashes measured on the screen, so they keep their size at every
+        // scale: leave out the gaps.
+        let mm = v.dash.x / u.metres_per_px / u.px_per_mm;
+        let period = v.dash.y + v.dash.z;
+        if (mm - floor(mm / period) * period > v.dash.y) {
+            discard;
+        }
+    }
     if (u.srgb_encode > 0.5) {
         let c = v.colour.rgb;
         let lo = c * 12.92;

@@ -10,7 +10,8 @@ use super::portray::resolve;
 use super::text;
 use crate::display::{DisplayList, DrawItem, Shape};
 
-/// Buoy and beacon shapes Recdis draws, with a typical colouring each:
+/// Buoy, beacon and topmark shapes Recdis draws, with a typical colouring
+/// each:
 /// (label, generated symbol name).
 pub fn generated_examples() -> Vec<(String, String)> {
     let buoys = [
@@ -59,6 +60,24 @@ pub fn generated_examples() -> Vec<(String, String)> {
         out.push((
             format!("beacon {name} {}", colour_names(colours)),
             format!("R_BCN_{shape}_{colours}_1"),
+        ));
+    }
+    // Topmarks, on a buoy's top: (TOPSHP, colour, label).
+    let topmarks = [
+        (13, 2, "north"),
+        (11, 2, "east"),
+        (14, 2, "south"),
+        (10, 2, "west"),
+        (4, 2, "isolated danger"),
+        (3, 3, "safe water"),
+        (7, 6, "special"),
+        (1, 4, "cone G"),
+        (5, 3, "can R"),
+    ];
+    for (shape, colour, name) in topmarks {
+        out.push((
+            format!("topmark {name}"),
+            format!("R_TOP_{shape}_{colour}_1"),
         ));
     }
     out

@@ -124,6 +124,7 @@ fn push_feature(f: &Feature, s: &PlainSettings, pass: Pass, out: &mut Vec<DrawIt
                             shape: Shape::Line {
                                 points: ring.clone(),
                                 width_mm,
+                                dash: None,
                             },
                         });
                     }
@@ -138,6 +139,7 @@ fn push_feature(f: &Feature, s: &PlainSettings, pass: Pass, out: &mut Vec<DrawIt
                     shape: Shape::Line {
                         points: l.clone(),
                         width_mm,
+                        dash: None,
                     },
                 }));
             }
