@@ -628,10 +628,16 @@ mod tests {
     fn finds_files_in_another_case() {
         let set = scratch("case");
         std::fs::copy(sample(), set.join("1b5x02ne.000")).expect("copy");
-        assert_eq!(
-            resolve_case(&set.join("1B5X02NE.000")),
-            set.join("1b5x02ne.000")
+        // On a case-insensitive file system (macOS, Windows) the name as
+        // asked for already opens; elsewhere the file's own name is found.
+        let found = resolve_case(&set.join("1B5X02NE.000"));
+        assert!(found.is_file(), "{}", found.display());
+        assert!(
+            found
+                .file_name()
+                .is_some_and(|n| n.eq_ignore_ascii_case("1b5x02ne.000"))
         );
+        assert!(!resolve_case(&set.join("MISSING.000")).exists());
     }
 
     #[test]
