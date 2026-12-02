@@ -4,8 +4,9 @@
 //! position and the display scale. The portrayal is the plain Phase 1
 //! portrayal, not S-52: this build is not for navigation.
 //!
-//! Usage: `recdis [folder]`. The folder is an exchange set (with
-//! `CATALOG.031`) or any tree of S-57 cells.
+//! Usage: `recdis [folder] [--centre LAT LON --scale N]`. The folder is an
+//! exchange set (with `CATALOG.031`) or any tree of S-57 cells. Click the
+//! chart for the pick report: the features there, in words.
 
 mod chart_view;
 mod format;
@@ -17,7 +18,21 @@ use eframe::egui;
 use chart_view::ChartView;
 
 fn main() -> eframe::Result {
-    let folder = std::env::args_os().nth(1).map(PathBuf::from);
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let folder = args
+        .first()
+        .filter(|a| !a.starts_with("--"))
+        .map(PathBuf::from);
+    let arg = |name: &str, n: usize| {
+        args.iter()
+            .position(|a| a == name)
+            .and_then(|i| args.get(i + n))
+            .and_then(|v| v.parse::<f64>().ok())
+    };
+    let start = match (arg("--centre", 1), arg("--centre", 2), arg("--scale", 1)) {
+        (Some(lat), Some(lon), Some(scale)) => Some((recdis_model::LonLat { lon, lat }, scale)),
+        _ => None,
+    };
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Recdis")
@@ -31,7 +46,11 @@ fn main() -> eframe::Result {
         options,
         Box::new(move |cc| {
             let view = ChartView::new(cc).ok_or("Recdis needs the wgpu renderer")?;
-            Ok(Box::new(App::new(view, folder)))
+            let mut app = App::new(view, folder);
+            if let Some((centre, scale)) = start {
+                app.chart.go_to(centre, scale);
+            }
+            Ok(Box::new(app))
         }),
     )
 }
@@ -82,5 +101,6 @@ impl eframe::App for App {
             self.chart.status_ui(ui);
         });
         egui::CentralPanel::no_frame().show(ui, |ui| self.chart.show(ui));
+        self.chart.pick_ui(&ui.ctx().clone());
     }
 }
