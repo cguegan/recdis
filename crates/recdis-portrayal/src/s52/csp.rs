@@ -270,6 +270,80 @@ pub fn light_description(f: &Feature) -> String {
     out
 }
 
+/// The nature of the seabed in chart abbreviations, for example `fS.M`:
+/// each surface (NATSUR) with its qualifier (NATQUA, paired by position).
+pub fn seabed_description(f: &Feature) -> String {
+    let list = |code| match f.attribute(code) {
+        Some(recdis_model::feature::AttributeValue::List(v)) => v.clone(),
+        Some(recdis_model::feature::AttributeValue::Enumeration(v)) => vec![Some(*v)],
+        _ => Vec::new(),
+    };
+    let (natsur, natqua) = (list("NATSUR"), list("NATQUA"));
+    natsur
+        .iter()
+        .enumerate()
+        .filter_map(|(i, s)| {
+            let surface = match (*s)? {
+                1 => "M",
+                2 => "Cy",
+                3 => "Si",
+                4 => "S",
+                5 => "St",
+                6 => "G",
+                7 => "P",
+                8 => "Cb",
+                9 => "R",
+                11 => "Lv",
+                14 => "Co",
+                17 => "Sh",
+                18 => "Bo",
+                _ => return None,
+            };
+            let quality = match natqua.get(i).copied().flatten() {
+                Some(1) => "f",
+                Some(2) => "m",
+                Some(3) => "c",
+                Some(4) => "bk",
+                Some(5) => "sy",
+                Some(6) => "so",
+                Some(7) => "sf",
+                Some(8) => "v",
+                Some(9) => "ca",
+                Some(10) => "h",
+                _ => "",
+            };
+            Some(format!("{quality}{surface}"))
+        })
+        .collect::<Vec<_>>()
+        .join(".")
+}
+
+/// The seabed's nature as text (after S-52's seabed text rules, in spirit).
+pub fn seabed_text(f: &Feature) -> Output {
+    let text = seabed_description(f);
+    let instructions = if text.is_empty() {
+        Vec::new()
+    } else {
+        vec![Instruction::Text {
+            text: super::instruction::TextSource::Literal(text),
+            style: super::instruction::TextStyle {
+                hjust: 1,
+                vjust: 2,
+                space: 2,
+                chars: "14108".into(),
+                x_offset: 0,
+                y_offset: 0,
+                colour: "CHGRD".into(),
+                group: 25,
+            },
+        }]
+    };
+    Output {
+        instructions,
+        category: None,
+    }
+}
+
 /// LIGHTS06, first part: a flare in the light's colour at 135 degrees and
 /// the light description. Not yet: sector lines and arcs.
 pub fn lights(f: &Feature) -> Output {
@@ -372,6 +446,7 @@ pub fn run(name: &str, f: &Feature, s: &MarinerSettings, ctx: &CellContext) -> O
         "LIGHTS06" => lights(f),
         "OBSTRN07" => obstrn(f, s),
         "WRECKS05" => wrecks(f, s),
+        "R_SEABED" => seabed_text(f),
         _ => match name.get(..6)? {
             "DEPARE" => depare(f, s),
             "DEPCNT" => depcnt(f, ctx),
@@ -485,6 +560,30 @@ mod tests {
         single.attributes[2] = attr("COLOUR", AttributeValue::List(vec![Some(4)]));
         single.attributes[3] = attr("SIGPER", AttributeValue::Real(4.0));
         assert_eq!(light_description(&single), "Fl G 4s");
+    }
+
+    #[test]
+    fn seabed_descriptions() {
+        use recdis_model::feature::{Attribute, AttributeValue, Primitive};
+        let f = Feature {
+            id: None,
+            class: "SBDARE".into(),
+            primitive: Primitive::Point,
+            skin_of_earth: false,
+            attributes: vec![
+                Attribute {
+                    code: "NATSUR".into(),
+                    value: AttributeValue::List(vec![Some(4), Some(1)]),
+                },
+                Attribute {
+                    code: "NATQUA".into(),
+                    value: AttributeValue::List(vec![Some(1)]),
+                },
+            ],
+            geometry: recdis_model::geometry::Geometry::None,
+            relations: Vec::new(),
+        };
+        assert_eq!(seabed_description(&f), "fS.M");
     }
 
     #[test]

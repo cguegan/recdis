@@ -22,6 +22,11 @@
 //! `recdis-tools gdal-compare <folder> [--verbose]` compares every cell
 //! with GDAL's `ogrinfo` (see the `gdal_compare` module).
 //!
+//! `recdis-tools coverage <folder> [--prefix P]` counts the features
+//! that the open library's look-up tables do not cover (they fall back to
+//! the `######` entry and show a question mark), by class and primitive.
+//! `--prefix` keeps only cells whose names start with P.
+//!
 //! `recdis-tools symbols --out FILE.png [--palette day|dusk|night]
 //! [--dpi D]` draws every symbol of the open library, with examples of the
 //! generated buoys and beacons, each labelled with its name.
@@ -45,6 +50,7 @@ fn usage() -> ExitCode {
     eprintln!(
         "       recdis-tools render <folder> --centre LAT LON --scale N --out FILE.png [--size WxH] [--palette day|dusk|night] [--safety M] [--category base|standard|other] [--plain] [--dpi D]"
     );
+    eprintln!("       recdis-tools coverage <folder> [--prefix US5]");
     eprintln!("       recdis-tools symbols --out FILE.png [--palette day|dusk|night] [--dpi D]");
     ExitCode::from(2)
 }
@@ -59,6 +65,15 @@ fn main() -> ExitCode {
     }
     if cmd == "render" {
         return render(rest);
+    }
+    if cmd == "coverage" {
+        return match try_coverage(rest) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("{e}");
+                ExitCode::FAILURE
+            }
+        };
     }
     if cmd == "gdal-compare" {
         return gdal_compare::run(rest);
@@ -387,6 +402,58 @@ fn write_png(out: &str, img: &recdis_render::Image) -> Result<(), String> {
     enc.write_header()
         .and_then(|mut wr| wr.write_image_data(&img.rgba))
         .map_err(|e| e.to_string())
+}
+
+/// Counts features with no look-up entry of their own.
+fn try_coverage(args: &[String]) -> Result<(), String> {
+    use recdis_chart::ChartStore;
+    use recdis_portrayal::s52::library::Library;
+    use recdis_portrayal::s52::lookup::Table;
+    use recdis_portrayal::s52::settings::MarinerSettings;
+
+    let mut root = None;
+    let mut prefix = String::new();
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--prefix" => prefix = it.next().cloned().ok_or("--prefix needs a value")?,
+            other if root.is_none() => root = Some(other.to_string()),
+            other => return Err(format!("unknown option {other}")),
+        }
+    }
+    let root = root.ok_or("coverage needs a folder")?;
+    let (store, _) = ChartStore::open(std::path::Path::new(&root)).map_err(|e| e.to_string())?;
+    let lib = Library::builtin();
+    let settings = MarinerSettings::default();
+    let mut missing: BTreeMap<(String, String), usize> = BTreeMap::new();
+    let (mut total, mut uncovered, mut cells) = (0usize, 0usize, 0usize);
+    for c in store.cells().iter().filter(|c| c.name.starts_with(&prefix)) {
+        let cell = store.load(&c.name).map_err(|e| e.to_string())?;
+        cells += 1;
+        for f in &cell.features {
+            let Some(table) = Table::for_feature(f.primitive, &settings) else {
+                continue;
+            };
+            total += 1;
+            let own = lib
+                .lookup
+                .find(f, table)
+                .is_some_and(|e| e.class == f.class);
+            if !own {
+                uncovered += 1;
+                *missing
+                    .entry((f.class.clone(), format!("{:?}", f.primitive)))
+                    .or_default() += 1;
+            }
+        }
+    }
+    let mut rows: Vec<_> = missing.into_iter().collect();
+    rows.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    println!("{cells} cells, {total} features, {uncovered} without a look-up entry");
+    for ((class, primitive), n) in rows {
+        println!("{n:>8}  {class:<8} {primitive}");
+    }
+    Ok(())
 }
 
 /// Draws every symbol of the open library, labelled, into a PNG.

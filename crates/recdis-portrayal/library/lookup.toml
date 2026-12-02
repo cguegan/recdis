@@ -495,3 +495,1042 @@ priority = 6
 category = "standard"
 group = 26220
 draw = "SY(ACHARE02)"
+
+# ---- Added for wider coverage (see `recdis-tools coverage`). ----
+# Meta areas (M_QUAL and others) and magnetic variation are kept out of
+# the question-mark fallback but draw nothing yet.
+
+[[entry]]
+class = "M_QUAL"
+table = "PLAIN_BOUNDARIES"
+priority = 1
+category = "other"
+group = 31010
+draw = ""
+
+[[entry]]
+class = "M_NPUB"
+table = "PLAIN_BOUNDARIES"
+priority = 1
+category = "other"
+group = 31010
+draw = ""
+
+[[entry]]
+class = "M_NSYS"
+table = "PLAIN_BOUNDARIES"
+priority = 1
+category = "other"
+group = 31010
+draw = ""
+
+[[entry]]
+class = "MAGVAR"
+table = "PLAIN_BOUNDARIES"
+priority = 1
+category = "other"
+group = 31080
+draw = ""
+
+[[entry]]
+class = "VEGATN"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 32030
+draw = "LS(DASH,1,LANDF)"
+
+[[entry]]
+class = "CTNARE"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "standard"
+group = 26050
+draw = "SY(CTNARE51);LS(DASH,2,TRFCF)"
+
+[[entry]]
+class = "LAKARE"
+table = "PLAIN_BOUNDARIES"
+priority = 2
+category = "standard"
+group = 12420
+draw = "AC(DEPVS);LS(SOLD,1,CHBLK)"
+
+[[entry]]
+class = "RIVERS"
+table = "PLAIN_BOUNDARIES"
+priority = 2
+category = "standard"
+group = 12420
+draw = "AC(DEPVS);LS(SOLD,1,CHBLK)"
+
+[[entry]]
+class = "CANALS"
+table = "PLAIN_BOUNDARIES"
+priority = 2
+category = "standard"
+group = 12420
+draw = "AC(DEPVS);LS(SOLD,1,CHBLK)"
+
+[[entry]]
+class = "FAIRWY"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "standard"
+group = 26040
+draw = "LS(DASH,1,CHGRF)"
+
+[[entry]]
+class = "CBLARE"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "standard"
+group = 26250
+draw = "LS(DASH,2,CHMGD)"
+
+[[entry]]
+class = "PIPARE"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "standard"
+group = 26240
+draw = "LS(DASH,2,CHGRD)"
+
+[[entry]]
+class = "DMPGRD"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 36050
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "ADMARE"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 36050
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "MIPARE"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "standard"
+group = 26040
+draw = "LS(DASH,2,CHMGD)"
+
+[[entry]]
+class = "TESARE"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "standard"
+group = 26040
+draw = "LS(DASH,1,CHMGD)"
+
+[[entry]]
+class = "BUISGL"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 32220
+draw = "AC(CHBRN);LS(SOLD,1,LANDF)"
+
+[[entry]]
+class = "SILTNK"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 32220
+draw = "AC(CHBRN);LS(SOLD,1,LANDF)"
+
+[[entry]]
+class = "SBDARE"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 34010
+draw = "CS(R_SEABED)"
+
+[[entry]]
+class = "SLCONS"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "base"
+group = 12410
+draw = "LS(SOLD,2,CSTLN)"
+
+[[entry]]
+class = "WEDKLP"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 34020
+draw = "SY(WEDKLP03);LS(DASH,1,CHGRF)"
+
+[[entry]]
+class = "MARCUL"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "standard"
+group = 26210
+draw = "SY(MARCUL02);LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "RUNWAY"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 32240
+draw = "AC(LANDF);LS(SOLD,1,CHGRD)"
+
+[[entry]]
+class = "AIRARE"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 32240
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "RIVERS"
+table = "LINES"
+priority = 4
+category = "standard"
+group = 32050
+draw = "LS(SOLD,1,CHBLK)"
+
+[[entry]]
+class = "CANALS"
+table = "LINES"
+priority = 4
+category = "standard"
+group = 32050
+draw = "LS(SOLD,1,CHBLK)"
+
+[[entry]]
+class = "PONTON"
+table = "LINES"
+priority = 5
+category = "base"
+group = 12410
+draw = "LS(SOLD,1,CSTLN)"
+
+[[entry]]
+class = "LNDARE"
+table = "LINES"
+priority = 4
+category = "base"
+group = 12010
+draw = "LS(SOLD,1,CSTLN)"
+
+[[entry]]
+class = "BRIDGE"
+table = "LINES"
+priority = 5
+category = "base"
+group = 12210
+draw = "LS(SOLD,4,CHGRD)"
+
+[[entry]]
+class = "DYKCON"
+table = "LINES"
+priority = 4
+category = "base"
+group = 12410
+draw = "LS(SOLD,3,CSTLN)"
+
+[[entry]]
+class = "DAMCON"
+table = "LINES"
+priority = 4
+category = "base"
+group = 12410
+draw = "LS(SOLD,3,CSTLN)"
+
+[[entry]]
+class = "CBLOHD"
+table = "LINES"
+priority = 5
+category = "base"
+group = 12210
+draw = "LS(DASH,3,CHGRD)"
+
+[[entry]]
+class = "PIPOHD"
+table = "LINES"
+priority = 5
+category = "base"
+group = 12210
+draw = "LS(DASH,3,CHGRD)"
+
+[[entry]]
+class = "CBLSUB"
+table = "LINES"
+priority = 4
+category = "other"
+group = 34070
+draw = "LS(DASH,2,CHMGD)"
+
+[[entry]]
+class = "PIPSOL"
+table = "LINES"
+priority = 4
+category = "other"
+group = 34070
+draw = "LS(DASH,2,CHGRD)"
+
+[[entry]]
+class = "RECTRC"
+table = "LINES"
+priority = 5
+category = "standard"
+group = 25010
+draw = "LS(DASH,1,CHBLK)"
+
+[[entry]]
+class = "OBSTRN"
+table = "LINES"
+priority = 4
+category = "base"
+group = 12410
+draw = "LS(DOTT,2,CHBLK)"
+
+[[entry]]
+class = "SLOTOP"
+table = "LINES"
+priority = 3
+category = "other"
+group = 32010
+draw = "LS(SOLD,1,CSTLN)"
+
+[[entry]]
+class = "FNCLNE"
+table = "LINES"
+priority = 4
+category = "other"
+group = 32010
+draw = "LS(SOLD,1,CHGRD)"
+
+[[entry]]
+class = "DAYMAR"
+table = "PAPER_CHART"
+priority = 8
+category = "standard"
+group = 27025
+draw = "SY(DAYSQR01)"
+
+[[entry]]
+class = "DAYMAR"
+table = "PAPER_CHART"
+when = ["TOPSHP24"]
+priority = 8
+category = "standard"
+group = 27025
+draw = "SY(DAYTRI01)"
+
+[[entry]]
+class = "DAYMAR"
+table = "PAPER_CHART"
+when = ["TOPSHP25"]
+priority = 8
+category = "standard"
+group = 27025
+draw = "SY(DAYTRI05)"
+
+[[entry]]
+class = "SBDARE"
+table = "PAPER_CHART"
+priority = 4
+category = "other"
+group = 34010
+draw = "CS(R_SEABED)"
+
+[[entry]]
+class = "LNDARE"
+table = "PAPER_CHART"
+priority = 4
+category = "base"
+group = 12010
+draw = "SY(LNDARE01)"
+
+[[entry]]
+class = "PILPNT"
+table = "PAPER_CHART"
+priority = 5
+category = "standard"
+group = 22220
+draw = "SY(PILPNT02)"
+
+[[entry]]
+class = "RETRFL"
+table = "PAPER_CHART"
+priority = 6
+category = "other"
+group = 27080
+draw = "SY(RETRFL01)"
+
+[[entry]]
+class = "CTNARE"
+table = "PAPER_CHART"
+priority = 4
+category = "standard"
+group = 26050
+draw = "SY(CTNARE51)"
+
+[[entry]]
+class = "WEDKLP"
+table = "PAPER_CHART"
+priority = 3
+category = "other"
+group = 34020
+draw = "SY(WEDKLP03)"
+
+[[entry]]
+class = "VEGATN"
+table = "PAPER_CHART"
+priority = 3
+category = "other"
+group = 32030
+draw = "SY(POSGEN04)"
+
+[[entry]]
+class = "BUISGL"
+table = "PAPER_CHART"
+priority = 4
+category = "other"
+group = 32220
+draw = "SY(BUISGL01)"
+
+[[entry]]
+class = "LNDMRK"
+table = "PAPER_CHART"
+priority = 4
+category = "other"
+group = 32220
+draw = "SY(POSGEN01);TX(OBJNAM,3,2,2,'15110',1,0,CHBLK,26)"
+
+[[entry]]
+class = "LNDMRK"
+table = "PAPER_CHART"
+when = ["CONVIS1"]
+priority = 4
+category = "standard"
+group = 22220
+draw = "SY(POSGEN01);TX(OBJNAM,3,2,2,'15110',1,0,CHBLK,26)"
+
+[[entry]]
+class = "PYLONS"
+table = "PAPER_CHART"
+priority = 4
+category = "other"
+group = 32220
+draw = "SY(POSGEN01)"
+
+[[entry]]
+class = "SMCFAC"
+table = "PAPER_CHART"
+priority = 4
+category = "other"
+group = 32410
+draw = "SY(SMCFAC02)"
+
+[[entry]]
+class = "MORFAC"
+table = "PAPER_CHART"
+priority = 5
+category = "standard"
+group = 22220
+draw = "SY(MORFAC03)"
+
+[[entry]]
+class = "MORFAC"
+table = "PAPER_CHART"
+when = ["CATMOR7"]
+priority = 8
+category = "standard"
+group = 27010
+draw = "CS(R_BUOY01)"
+
+[[entry]]
+class = "DISMAR"
+table = "PAPER_CHART"
+priority = 5
+category = "other"
+group = 32460
+draw = "SY(DISMAR03)"
+
+[[entry]]
+class = "BUAARE"
+table = "PAPER_CHART"
+priority = 4
+category = "standard"
+group = 22240
+draw = "SY(BUAARE02);TX(OBJNAM,3,2,2,'15110',1,0,CHBLK,26)"
+
+[[entry]]
+class = "SILTNK"
+table = "PAPER_CHART"
+priority = 4
+category = "other"
+group = 32220
+draw = "SY(POSGEN01)"
+
+[[entry]]
+class = "LNDRGN"
+table = "PAPER_CHART"
+priority = 4
+category = "other"
+group = 26
+draw = "TX(OBJNAM,1,2,3,'15110',0,0,CHBLK,26)"
+
+[[entry]]
+class = "OFSPLF"
+table = "PAPER_CHART"
+priority = 5
+category = "base"
+group = 12210
+draw = "SY(OFSPLF01)"
+
+[[entry]]
+class = "SLOGRD"
+table = "PAPER_CHART"
+priority = 3
+category = "other"
+group = 32010
+draw = "SY(POSGEN04)"
+
+[[entry]]
+class = "SLCONS"
+table = "PAPER_CHART"
+priority = 5
+category = "standard"
+group = 22220
+draw = "SY(MORFAC03)"
+
+[[entry]]
+class = "ACHBRT"
+table = "PAPER_CHART"
+priority = 6
+category = "standard"
+group = 26220
+draw = "SY(ACHBRT07)"
+
+[[entry]]
+class = "MARCUL"
+table = "PAPER_CHART"
+priority = 4
+category = "standard"
+group = 26210
+draw = "SY(MARCUL02)"
+
+[[entry]]
+class = "SISTAW"
+table = "PAPER_CHART"
+priority = 5
+category = "other"
+group = 38010
+draw = "SY(SISTAT02)"
+
+[[entry]]
+class = "RDOSTA"
+table = "PAPER_CHART"
+priority = 5
+category = "other"
+group = 38010
+draw = "SY(RDOSTA02)"
+
+[[entry]]
+class = "MAGVAR"
+table = "PAPER_CHART"
+priority = 3
+category = "other"
+group = 31080
+draw = ""
+
+[[entry]]
+class = "DAYMAR"
+table = "SIMPLIFIED"
+priority = 8
+category = "standard"
+group = 27025
+draw = "SY(DAYSQR01)"
+
+[[entry]]
+class = "DAYMAR"
+table = "SIMPLIFIED"
+when = ["TOPSHP24"]
+priority = 8
+category = "standard"
+group = 27025
+draw = "SY(DAYTRI01)"
+
+[[entry]]
+class = "DAYMAR"
+table = "SIMPLIFIED"
+when = ["TOPSHP25"]
+priority = 8
+category = "standard"
+group = 27025
+draw = "SY(DAYTRI05)"
+
+[[entry]]
+class = "SBDARE"
+table = "SIMPLIFIED"
+priority = 4
+category = "other"
+group = 34010
+draw = "CS(R_SEABED)"
+
+[[entry]]
+class = "LNDARE"
+table = "SIMPLIFIED"
+priority = 4
+category = "base"
+group = 12010
+draw = "SY(LNDARE01)"
+
+[[entry]]
+class = "PILPNT"
+table = "SIMPLIFIED"
+priority = 5
+category = "standard"
+group = 22220
+draw = "SY(PILPNT02)"
+
+[[entry]]
+class = "RETRFL"
+table = "SIMPLIFIED"
+priority = 6
+category = "other"
+group = 27080
+draw = "SY(RETRFL01)"
+
+[[entry]]
+class = "CTNARE"
+table = "SIMPLIFIED"
+priority = 4
+category = "standard"
+group = 26050
+draw = "SY(CTNARE51)"
+
+[[entry]]
+class = "WEDKLP"
+table = "SIMPLIFIED"
+priority = 3
+category = "other"
+group = 34020
+draw = "SY(WEDKLP03)"
+
+[[entry]]
+class = "VEGATN"
+table = "SIMPLIFIED"
+priority = 3
+category = "other"
+group = 32030
+draw = "SY(POSGEN04)"
+
+[[entry]]
+class = "BUISGL"
+table = "SIMPLIFIED"
+priority = 4
+category = "other"
+group = 32220
+draw = "SY(BUISGL01)"
+
+[[entry]]
+class = "LNDMRK"
+table = "SIMPLIFIED"
+priority = 4
+category = "other"
+group = 32220
+draw = "SY(POSGEN01);TX(OBJNAM,3,2,2,'15110',1,0,CHBLK,26)"
+
+[[entry]]
+class = "LNDMRK"
+table = "SIMPLIFIED"
+when = ["CONVIS1"]
+priority = 4
+category = "standard"
+group = 22220
+draw = "SY(POSGEN01);TX(OBJNAM,3,2,2,'15110',1,0,CHBLK,26)"
+
+[[entry]]
+class = "PYLONS"
+table = "SIMPLIFIED"
+priority = 4
+category = "other"
+group = 32220
+draw = "SY(POSGEN01)"
+
+[[entry]]
+class = "SMCFAC"
+table = "SIMPLIFIED"
+priority = 4
+category = "other"
+group = 32410
+draw = "SY(SMCFAC02)"
+
+[[entry]]
+class = "MORFAC"
+table = "SIMPLIFIED"
+priority = 5
+category = "standard"
+group = 22220
+draw = "SY(MORFAC03)"
+
+[[entry]]
+class = "MORFAC"
+table = "SIMPLIFIED"
+when = ["CATMOR7"]
+priority = 8
+category = "standard"
+group = 27010
+draw = "CS(R_BUOY01)"
+
+[[entry]]
+class = "DISMAR"
+table = "SIMPLIFIED"
+priority = 5
+category = "other"
+group = 32460
+draw = "SY(DISMAR03)"
+
+[[entry]]
+class = "BUAARE"
+table = "SIMPLIFIED"
+priority = 4
+category = "standard"
+group = 22240
+draw = "SY(BUAARE02);TX(OBJNAM,3,2,2,'15110',1,0,CHBLK,26)"
+
+[[entry]]
+class = "SILTNK"
+table = "SIMPLIFIED"
+priority = 4
+category = "other"
+group = 32220
+draw = "SY(POSGEN01)"
+
+[[entry]]
+class = "LNDRGN"
+table = "SIMPLIFIED"
+priority = 4
+category = "other"
+group = 26
+draw = "TX(OBJNAM,1,2,3,'15110',0,0,CHBLK,26)"
+
+[[entry]]
+class = "OFSPLF"
+table = "SIMPLIFIED"
+priority = 5
+category = "base"
+group = 12210
+draw = "SY(OFSPLF01)"
+
+[[entry]]
+class = "SLOGRD"
+table = "SIMPLIFIED"
+priority = 3
+category = "other"
+group = 32010
+draw = "SY(POSGEN04)"
+
+[[entry]]
+class = "SLCONS"
+table = "SIMPLIFIED"
+priority = 5
+category = "standard"
+group = 22220
+draw = "SY(MORFAC03)"
+
+[[entry]]
+class = "ACHBRT"
+table = "SIMPLIFIED"
+priority = 6
+category = "standard"
+group = 26220
+draw = "SY(ACHBRT07)"
+
+[[entry]]
+class = "MARCUL"
+table = "SIMPLIFIED"
+priority = 4
+category = "standard"
+group = 26210
+draw = "SY(MARCUL02)"
+
+[[entry]]
+class = "SISTAW"
+table = "SIMPLIFIED"
+priority = 5
+category = "other"
+group = 38010
+draw = "SY(SISTAT02)"
+
+[[entry]]
+class = "RDOSTA"
+table = "SIMPLIFIED"
+priority = 5
+category = "other"
+group = 38010
+draw = "SY(RDOSTA02)"
+
+[[entry]]
+class = "MAGVAR"
+table = "SIMPLIFIED"
+priority = 3
+category = "other"
+group = 31080
+draw = ""
+
+# Currents, zones, berths and signals. TOPMAR draws nothing: Recdis draws
+# topmarks with their buoy or beacon (to come).
+
+[[entry]]
+class = "EXEZNE"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 36050
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "CONZNE"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 36050
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "COSARE"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 36050
+draw = "LS(DASH,1,CHGRD)"
+
+[[entry]]
+class = "TSSLPT"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "standard"
+group = 25010
+draw = "LS(DASH,2,TRFCF)"
+
+[[entry]]
+class = "PRCARE"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "standard"
+group = 25010
+draw = "LS(DASH,2,TRFCF)"
+
+[[entry]]
+class = "PYLONS"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 32220
+draw = "AC(CHBRN);LS(SOLD,1,LANDF)"
+
+[[entry]]
+class = "TWRTPT"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "standard"
+group = 25010
+draw = "LS(DASH,1,CHGRF)"
+
+[[entry]]
+class = "CURENT"
+table = "PAPER_CHART"
+priority = 6
+category = "other"
+group = 33060
+draw = "SY(CURENT01,ORIENT)"
+
+[[entry]]
+class = "TS_FEB"
+table = "PAPER_CHART"
+priority = 6
+category = "other"
+group = 33060
+draw = "SY(CURENT01,ORIENT)"
+
+[[entry]]
+class = "BERTHS"
+table = "PAPER_CHART"
+priority = 5
+category = "other"
+group = 32440
+draw = "TX(OBJNAM,1,2,3,'15110',0,0,CHBLK,29)"
+
+[[entry]]
+class = "DMPGRD"
+table = "PAPER_CHART"
+priority = 4
+category = "other"
+group = 36050
+draw = "SY(POSGEN04)"
+
+[[entry]]
+class = "FOGSIG"
+table = "PAPER_CHART"
+priority = 6
+category = "other"
+group = 27080
+draw = "SY(FOGSIG01)"
+
+[[entry]]
+class = "WATTUR"
+table = "PAPER_CHART"
+priority = 3
+category = "other"
+group = 34020
+draw = "SY(WATTUR02)"
+
+[[entry]]
+class = "LNDELV"
+table = "PAPER_CHART"
+priority = 4
+category = "other"
+group = 32220
+draw = "SY(POSGEN04);TE('%4.0lf','ELEVAT',3,2,2,'15108',1,0,CHBLK,28)"
+
+[[entry]]
+class = "TOPMAR"
+table = "PAPER_CHART"
+priority = 8
+category = "other"
+group = 27025
+draw = ""
+
+[[entry]]
+class = "CGUSTA"
+table = "PAPER_CHART"
+priority = 5
+category = "other"
+group = 38010
+draw = "SY(SISTAT02)"
+
+[[entry]]
+class = "RTPBCN"
+table = "PAPER_CHART"
+priority = 5
+category = "other"
+group = 38010
+draw = "SY(RDOSTA02)"
+
+[[entry]]
+class = "HRBFAC"
+table = "PAPER_CHART"
+priority = 4
+category = "other"
+group = 32410
+draw = "SY(SMCFAC02)"
+
+[[entry]]
+class = "NEWOBJ"
+table = "PAPER_CHART"
+priority = 4
+category = "standard"
+group = 21010
+draw = "SY(QUESMRK1)"
+
+[[entry]]
+class = "CURENT"
+table = "SIMPLIFIED"
+priority = 6
+category = "other"
+group = 33060
+draw = "SY(CURENT01,ORIENT)"
+
+[[entry]]
+class = "TS_FEB"
+table = "SIMPLIFIED"
+priority = 6
+category = "other"
+group = 33060
+draw = "SY(CURENT01,ORIENT)"
+
+[[entry]]
+class = "BERTHS"
+table = "SIMPLIFIED"
+priority = 5
+category = "other"
+group = 32440
+draw = "TX(OBJNAM,1,2,3,'15110',0,0,CHBLK,29)"
+
+[[entry]]
+class = "DMPGRD"
+table = "SIMPLIFIED"
+priority = 4
+category = "other"
+group = 36050
+draw = "SY(POSGEN04)"
+
+[[entry]]
+class = "FOGSIG"
+table = "SIMPLIFIED"
+priority = 6
+category = "other"
+group = 27080
+draw = "SY(FOGSIG01)"
+
+[[entry]]
+class = "WATTUR"
+table = "SIMPLIFIED"
+priority = 3
+category = "other"
+group = 34020
+draw = "SY(WATTUR02)"
+
+[[entry]]
+class = "LNDELV"
+table = "SIMPLIFIED"
+priority = 4
+category = "other"
+group = 32220
+draw = "SY(POSGEN04);TE('%4.0lf','ELEVAT',3,2,2,'15108',1,0,CHBLK,28)"
+
+[[entry]]
+class = "TOPMAR"
+table = "SIMPLIFIED"
+priority = 8
+category = "other"
+group = 27025
+draw = ""
+
+[[entry]]
+class = "CGUSTA"
+table = "SIMPLIFIED"
+priority = 5
+category = "other"
+group = 38010
+draw = "SY(SISTAT02)"
+
+[[entry]]
+class = "RTPBCN"
+table = "SIMPLIFIED"
+priority = 5
+category = "other"
+group = 38010
+draw = "SY(RDOSTA02)"
+
+[[entry]]
+class = "HRBFAC"
+table = "SIMPLIFIED"
+priority = 4
+category = "other"
+group = 32410
+draw = "SY(SMCFAC02)"
+
+[[entry]]
+class = "NEWOBJ"
+table = "SIMPLIFIED"
+priority = 4
+category = "standard"
+group = 21010
+draw = "SY(QUESMRK1)"

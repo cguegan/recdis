@@ -178,8 +178,18 @@ impl LookupTables {
     /// The entry for a feature in a table. Among the entries of its class
     /// whose conditions all hold, the one with the most conditions wins,
     /// the earliest on a tie; an entry with no conditions is the class
-    /// default. A class with no entry falls back to `######`.
+    /// default. A class with no entry falls back to `######`. A class
+    /// with no symbolized-boundary entry uses its plain-boundary one, as
+    /// the two differ only in how the boundary line is drawn.
     pub fn find(&self, f: &Feature, table: Table) -> Option<&Entry> {
+        if table == Table::SymbolizedBoundaries
+            && !self
+                .entries
+                .iter()
+                .any(|e| e.table == table && e.class == f.class)
+        {
+            return self.find(f, Table::PlainBoundaries);
+        }
         let best = |class: &str| {
             self.entries
                 .iter()
@@ -239,6 +249,23 @@ mod tests {
             Some(Instruction::Symbol { name, .. }) => name.clone(),
             other => format!("{other:?}"),
         }
+    }
+
+    #[test]
+    fn symbolized_boundaries_fall_back_to_plain() {
+        let area = |class, table, sy| Entry {
+            table,
+            ..entry(class, &[], sy)
+        };
+        let t = LookupTables::new(vec![
+            area("CTNARE", Table::PlainBoundaries, "CTNARE51"),
+            area("ACHARE", Table::PlainBoundaries, "ACHARE02"),
+            area("ACHARE", Table::SymbolizedBoundaries, "ACHARE51"),
+        ]);
+        let f = |class| feature(class, &[]);
+        let sym = Table::SymbolizedBoundaries;
+        assert_eq!(symbol(t.find(&f("CTNARE"), sym)), "CTNARE51");
+        assert_eq!(symbol(t.find(&f("ACHARE"), sym)), "ACHARE51");
     }
 
     #[test]
