@@ -114,6 +114,15 @@ pub enum Instruction {
         /// Procedure name.
         name: String,
     },
+    /// A dashed black line from a point feature along a true bearing for a
+    /// distance on the ground: full-length light sector limits (LIGHTS06).
+    /// Procedures make it; it has no text form in look-up tables.
+    Leg {
+        /// True bearing from the feature, degrees.
+        bearing_deg: f64,
+        /// Length in nautical miles.
+        length_nm: f64,
+    },
 }
 
 /// Why an instruction did not parse.

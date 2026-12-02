@@ -185,6 +185,7 @@ impl ChartView {
                 }
             });
         ui.checkbox(&mut s.two_shades, "Two shades");
+        ui.checkbox(&mut s.full_light_sectors, "Full-length sectors");
         let mut symbolized = s.boundaries == BoundaryStyle::Symbolized;
         if ui
             .checkbox(&mut symbolized, "Symbolised boundaries")
