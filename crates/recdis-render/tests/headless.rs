@@ -53,6 +53,7 @@ fn draws_fills_lines_and_dots_where_the_view_says() {
                 shape: Shape::Line {
                     points: vec![p(0.0, 9.99), p(0.0, 10.01)],
                     width_mm: 1.0,
+                    dash: None,
                 },
             },
             DrawItem {
@@ -198,5 +199,64 @@ fn glyphs_keep_their_size_and_turn() {
             .expect("renders");
         assert!(close(right.pixel(50 + (3.5 * mm).round() as u32, 50), aid));
         assert!(!close(right.pixel(50, at(3.5)), aid));
+    }
+}
+
+#[test]
+fn dashes_keep_their_screen_size() {
+    use recdis_portrayal::display::Dash;
+    let Some(mut h) = headless() else { return };
+    let mm = DEFAULT_PX_PER_MM;
+    let aid = Palette::Day.colour(ColourToken::AidToNavigation).0;
+    for scale in [5_000.0, 50_000.0] {
+        // A dashed line right across the view, through its centre.
+        let list = DisplayList {
+            items: vec![DrawItem {
+                colour: ColourToken::AidToNavigation,
+                scamin: None,
+                shape: Shape::Line {
+                    points: vec![p(-1.0, 0.0), p(1.0, 0.0)],
+                    width_mm: 1.0,
+                    dash: Some(Dash {
+                        on_mm: 4.0,
+                        off_mm: 4.0,
+                    }),
+                },
+            }],
+        };
+        let view = View {
+            centre: p(0.0, 0.0),
+            scale,
+            width_px: 400,
+            height_px: 20,
+            px_per_mm: mm,
+        };
+        let img = h
+            .render(&Scene::build(&list, Palette::Day), &view)
+            .expect("renders");
+        let on: Vec<bool> = (0..400).map(|x| close(img.pixel(x, 10), aid)).collect();
+        // About half drawn, in runs of about 4 mm (15 px at 96 dpi).
+        let drawn = on.iter().filter(|&&b| b).count();
+        assert!(
+            (150..=250).contains(&drawn),
+            "scale {scale}: {drawn} px drawn"
+        );
+        let mut runs = Vec::new();
+        let mut n = 0;
+        for &b in &on {
+            if b {
+                n += 1;
+            } else if n > 0 {
+                runs.push(n);
+                n = 0;
+            }
+        }
+        let full: Vec<_> = runs.iter().skip(1).copied().collect();
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let want = (4.0 * mm).round() as i32;
+        assert!(
+            full.iter().all(|&r| (r - want).abs() <= 2),
+            "scale {scale}: runs {runs:?}, want {want}"
+        );
     }
 }

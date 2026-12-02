@@ -5,7 +5,7 @@
 //! First versions written from the published rules. They will be checked
 //! line by line against Part I section 13 before the S-64 tests.
 
-use recdis_model::feature::{Dataset, Feature};
+use recdis_model::feature::{Dataset, Feature, FeatureId};
 
 use super::instruction::{Instruction, LinePattern};
 use super::settings::{DisplayCategory, MarinerSettings};
@@ -20,6 +20,9 @@ pub struct Output {
     pub category: Option<DisplayCategory>,
 }
 
+/// A light at a position: its identifier and description.
+pub type LightHere = (Option<FeatureId>, String);
+
 /// Values a procedure needs from the whole cell, worked out once.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct CellContext {
@@ -30,6 +33,11 @@ pub struct CellContext {
     /// Positions of floating aids (buoys, light floats and light vessels),
     /// so a topmark knows whether it sits on a buoy or a beacon.
     pub floating: std::collections::HashSet<(i64, i64)>,
+    /// Positions of beacons, so a daymark sits on top of its beacon.
+    pub beacons: std::collections::HashSet<(i64, i64)>,
+    /// Lights by position, in cell order, so lights that share a position
+    /// can stack their descriptions and widen their sector arcs.
+    pub lights_at: std::collections::HashMap<(i64, i64), Vec<LightHere>>,
 }
 
 /// A position rounded to about a centimetre, to match features that share
@@ -65,18 +73,30 @@ impl CellContext {
                 consider(v);
             }
         }
-        let floating = cell
-            .features
-            .iter()
-            .filter(|f| FLOATING.contains(&f.class.as_str()))
-            .filter_map(|f| match &f.geometry {
-                recdis_model::geometry::Geometry::Point(p) => Some(key(*p)),
-                _ => None,
-            })
-            .collect();
+        let positions = |keep: &dyn Fn(&str) -> bool| {
+            cell.features
+                .iter()
+                .filter(|f| keep(&f.class))
+                .filter_map(|f| match &f.geometry {
+                    recdis_model::geometry::Geometry::Point(p) => Some(key(*p)),
+                    _ => None,
+                })
+                .collect()
+        };
+        let mut lights_at: std::collections::HashMap<_, Vec<_>> = std::collections::HashMap::new();
+        for f in cell.features_of("LIGHTS") {
+            if let recdis_model::geometry::Geometry::Point(p) = &f.geometry {
+                lights_at
+                    .entry(key(*p))
+                    .or_default()
+                    .push((f.id, light_description(f)));
+            }
+        }
         Self {
             safety_contour: best,
-            floating,
+            lights_at,
+            floating: positions(&|c| FLOATING.contains(&c)),
+            beacons: positions(&|c| c.starts_with("BCN")),
         }
     }
 }
@@ -208,11 +228,19 @@ fn joined(c: &[u16]) -> String {
 /// Recdis buoys (`R_BUOY01`): the shape from BOYSHP filled with the
 /// COLOUR bands in the COLPAT pattern.
 pub fn buoy(f: &Feature) -> Output {
-    let shape = codes(f, "BOYSHP").first().copied().unwrap_or(4);
+    // Mooring buoys are drawn as barrels with a ring, as on paper charts,
+    // unless the chart gives their shape.
+    let mooring = f.class == "MORFAC";
+    let default_shape = if mooring { 6 } else { 4 };
+    let shape = codes(f, "BOYSHP").first().copied().unwrap_or(default_shape);
     let pattern = codes(f, "COLPAT").first().copied().unwrap_or(1);
+    let suffix = if mooring { "_M" } else { "" };
     Output {
         instructions: vec![sy(
-            format!("R_BOY_{shape}_{}_{pattern}", joined(&codes(f, "COLOUR"))),
+            format!(
+                "R_BOY_{shape}_{}_{pattern}{suffix}",
+                joined(&codes(f, "COLOUR"))
+            ),
             None,
         )],
         category: None,
@@ -244,6 +272,29 @@ pub fn topmark(f: &Feature, ctx: &CellContext) -> Output {
     Output {
         instructions: vec![sy(
             format!("R_TOP_{shape}_{colour}_{}", u8::from(floating)),
+            None,
+        )],
+        category: None,
+    }
+}
+
+/// Daymarks, paper-chart style: the board's shape from TOPSHP filled with
+/// its COLOUR bands in the COLPAT pattern, on top of its beacon (or buoy)
+/// when one shares its position.
+pub fn daymark(f: &Feature, ctx: &CellContext) -> Output {
+    let shape = codes(f, "TOPSHP").first().copied().unwrap_or(19);
+    let pattern = codes(f, "COLPAT").first().copied().unwrap_or(1);
+    let on = match &f.geometry {
+        recdis_model::geometry::Geometry::Point(p) if ctx.floating.contains(&key(*p)) => 2,
+        recdis_model::geometry::Geometry::Point(p) if ctx.beacons.contains(&key(*p)) => 1,
+        _ => 0,
+    };
+    Output {
+        instructions: vec![sy(
+            format!(
+                "R_DAY_{shape}_{}_{pattern}_{on}",
+                joined(&codes(f, "COLOUR"))
+            ),
             None,
         )],
         category: None,
@@ -400,7 +451,28 @@ fn sector(f: &Feature) -> Option<(f64, f64)> {
 /// LIGHTS06, in part: an all-round light gets a flare in its colour at 135
 /// degrees; a sector light gets its two sector legs and an arc in its
 /// colour. Both get the light description.
-pub fn lights(f: &Feature) -> Output {
+pub fn lights(f: &Feature, ctx: &CellContext) -> Output {
+    // The how-manyth light at this position: later ones stack their text
+    // below the first and draw their arcs further out. A description an
+    // earlier light there already shows is not written again.
+    let description = light_description(f);
+    let (index, line, repeated) = match &f.geometry {
+        recdis_model::geometry::Geometry::Point(p) => {
+            ctx.lights_at.get(&key(*p)).map_or((0, 0, false), |here| {
+                let i = here.iter().position(|(id, _)| *id == f.id).unwrap_or(0);
+                let before = &here[..i];
+                let repeated = before.iter().any(|(_, d)| *d == description);
+                let mut seen: Vec<&str> = Vec::new();
+                for (_, d) in before {
+                    if !seen.contains(&d.as_str()) {
+                        seen.push(d);
+                    }
+                }
+                (i, seen.len(), repeated)
+            })
+        }
+        _ => (0, 0, false),
+    };
     let c = codes(f, "COLOUR");
     let (flare, arc) = if c.contains(&3) {
         ("LIGHTS11", "LITRD")
@@ -409,20 +481,21 @@ pub fn lights(f: &Feature) -> Output {
     } else {
         ("LIGHTS13", "LITYW")
     };
-    let description = light_description(f);
     let mut instructions = vec![match sector(f) {
         #[allow(clippy::cast_possible_truncation)]
         Some((a, b)) => sy(
             format!(
-                "R_SEC_{}_{}_{arc}",
+                "R_SEC_{}_{}_{arc}_{}",
                 (a * 10.0).round() as i64,
-                (b * 10.0).round() as i64
+                (b * 10.0).round() as i64,
+                // 20 mm, then 25 mm and 30 mm for lights sharing the spot.
+                20 + 5 * index.min(2)
             ),
             None,
         ),
         None => sy(flare, Some(135.0)),
     }];
-    if !description.trim().is_empty() {
+    if !description.trim().is_empty() && !repeated {
         instructions.push(Instruction::Text {
             text: super::instruction::TextSource::Literal(description),
             style: super::instruction::TextStyle {
@@ -431,7 +504,8 @@ pub fn lights(f: &Feature) -> Output {
                 space: 2,
                 chars: "15110".into(),
                 x_offset: 2,
-                y_offset: 0,
+                #[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
+                y_offset: line.min(8) as i32,
                 colour: "CHBLK".into(),
                 group: 23,
             },
@@ -506,6 +580,7 @@ pub fn run(name: &str, f: &Feature, s: &MarinerSettings, ctx: &CellContext) -> O
             "OBSTRN07",
             "WRECKS05",
             "R_TOPMAR01",
+            "R_DAYMAR01",
         ]
         .contains(&name)
     {
@@ -516,11 +591,12 @@ pub fn run(name: &str, f: &Feature, s: &MarinerSettings, ctx: &CellContext) -> O
     Some(match name {
         "R_BUOY01" => buoy(f),
         "R_BCN01" => beacon(f),
-        "LIGHTS06" => lights(f),
+        "LIGHTS06" => lights(f, ctx),
         "OBSTRN07" => obstrn(f, s),
         "WRECKS05" => wrecks(f, s),
         "R_SEABED" => seabed_text(f),
         "R_TOPMAR01" => topmark(f, ctx),
+        "R_DAYMAR01" => daymark(f, ctx),
         _ => match name.get(..6)? {
             "DEPARE" => depare(f, s),
             "DEPCNT" => depcnt(f, ctx),
@@ -671,11 +747,43 @@ mod tests {
                 ("SECTR2", AttributeValue::Real(159.0)),
             ],
         );
-        assert_eq!(name(&lights(&light)), "R_SEC_2120_1590_LITGN");
+        assert_eq!(
+            name(&lights(&light, &CellContext::default())),
+            "R_SEC_2120_1590_LITGN_20"
+        );
         // A whole-circle "sector" is an all-round light with a flare.
         let mut round = light.clone();
         round.attributes[2].value = AttributeValue::Real(212.0);
-        assert_eq!(name(&lights(&round)), "LIGHTS12");
+        assert_eq!(name(&lights(&round, &CellContext::default())), "LIGHTS12");
+        // A second light at the same position: text one line down, arc
+        // further out.
+        let second = recdis_model::feature::FeatureId {
+            agency: 1,
+            number: 2,
+            subdivision: 0,
+        };
+        let mut ctx = CellContext::default();
+        ctx.lights_at.insert(
+            key(at),
+            vec![(None, "Q R 1s".into()), (Some(second), "Fl G".into())],
+        );
+        let mut other = light.clone();
+        other.id = Some(second);
+        let out = lights(&other, &ctx);
+        assert_eq!(name(&out), "R_SEC_2120_1590_LITGN_25");
+        match &out.instructions[1] {
+            Instruction::Text { style, .. } => assert_eq!(style.y_offset, 1),
+            o => panic!("{o:?}"),
+        }
+        // The same description twice at one position is written once.
+        ctx.lights_at.insert(
+            key(at),
+            vec![
+                (None, light_description(&light)),
+                (Some(second), light_description(&light)),
+            ],
+        );
+        assert_eq!(lights(&other, &ctx).instructions.len(), 1);
         // A topmark on a buoy's position is a floating one.
         let top = feature(
             "TOPMAR",

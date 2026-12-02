@@ -128,6 +128,8 @@ pub enum Shape {
         points: Vec<LonLat>,
         /// Width in millimetres.
         width_mm: f32,
+        /// Dashes in millimetres on the screen, `None` for a solid line.
+        dash: Option<Dash>,
     },
     /// A symbol part at a position, rotated clockwise by degrees from
     /// north (screen up while the chart is north up). Shared glyphs let
@@ -147,6 +149,30 @@ pub enum Shape {
         /// Diameter in millimetres.
         diameter_mm: f32,
     },
+}
+
+/// A dash pattern in millimetres on the screen: `on` drawn, then `off`
+/// left out, repeating along the line. Renderers keep these sizes at
+/// every display scale.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Dash {
+    /// Length drawn, mm.
+    pub on_mm: f32,
+    /// Gap, mm.
+    pub off_mm: f32,
+}
+
+impl Dash {
+    /// S-52 dashed lines: 3.6 mm dashes, 1.8 mm gaps.
+    pub const DASHED: Self = Self {
+        on_mm: 3.6,
+        off_mm: 1.8,
+    };
+    /// S-52 dotted lines: 0.6 mm dots, 1.2 mm gaps.
+    pub const DOTTED: Self = Self {
+        on_mm: 0.6,
+        off_mm: 1.2,
+    };
 }
 
 /// One thing to draw.

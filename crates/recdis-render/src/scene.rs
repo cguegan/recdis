@@ -30,6 +30,9 @@ pub struct Vertex {
     pub colour: [f32; 4],
     /// Hidden when the display scale denominator is larger than this.
     pub scamin: f32,
+    /// Dashes: distance along the line in metres, then the dash and gap
+    /// lengths in millimetres (gap 0 for a solid line).
+    pub dash: [f32; 3],
 }
 
 /// Triangles ready for upload, with the origin their positions are
@@ -201,10 +204,16 @@ impl Scene {
                             half_width_mm: 0.0,
                             colour,
                             scamin,
+                            dash: [0.0; 3],
                         }),
                     );
                 }
-                Shape::Line { points, width_mm } => {
+                Shape::Line {
+                    points,
+                    width_mm,
+                    dash,
+                } => {
+                    let (on, off) = dash.map_or((0.0, 0.0), |d| (d.on_mm, d.off_mm));
                     if points.len() < 2 {
                         continue;
                     }
@@ -226,6 +235,7 @@ impl Scene {
                             half_width_mm: half,
                             colour,
                             scamin,
+                            dash: [v.advancement(), on, off],
                         }),
                     );
                 }
@@ -250,6 +260,7 @@ impl Scene {
                             half_width_mm: 1.0,
                             colour,
                             scamin,
+                            dash: [0.0; 3],
                         });
                     }
                     buf.indices.extend(indices.iter().map(|i| base + i));
@@ -265,6 +276,7 @@ impl Scene {
                         half_width_mm: r,
                         colour,
                         scamin,
+                        dash: [0.0; 3],
                     });
                     for i in 0..DOT_SEGMENTS {
                         #[allow(clippy::cast_precision_loss)]
@@ -275,6 +287,7 @@ impl Scene {
                             half_width_mm: r,
                             colour,
                             scamin,
+                            dash: [0.0; 3],
                         });
                         buf.indices
                             .extend([base, base + 1 + i, base + 1 + (i + 1) % DOT_SEGMENTS]);
@@ -318,6 +331,7 @@ mod tests {
                     shape: Shape::Line {
                         points: vec![p(0.0, 0.0), p(0.01, 0.01)],
                         width_mm: 0.4,
+                        dash: None,
                     },
                 },
                 DrawItem {

@@ -169,8 +169,8 @@ fn dashed_leg(deg: f32, len: f32) -> Vec<GlyphStroke> {
     out
 }
 
-/// A sector light (`R_SEC_{from}_{to}_{token}`, bearings in tenths of a
-/// degree from seaward): black dashed legs along the sector limits and an
+/// A sector light (`R_SEC_{from}_{to}_{token}[_{radius}]`, bearings in
+/// tenths of a degree from seaward, arc radius in mm, 20 by default): black dashed legs along the sector limits and an
 /// arc in the light's colour on a black edge, as LIGHTS06 draws them.
 fn sector(it: &mut std::str::Split<'_, char>) -> Option<Symbol> {
     #[allow(clippy::cast_precision_loss)]
@@ -178,6 +178,10 @@ fn sector(it: &mut std::str::Split<'_, char>) -> Option<Symbol> {
     let a = tenth(it.next()?)?;
     let b = tenth(it.next()?)?;
     let token = it.next()?.to_string();
+    let radius = it
+        .next()
+        .and_then(|r| r.parse::<u8>().ok())
+        .map_or(SECTOR_ARC_MM, f32::from);
     // The legs point from the light out to sea: the bearings reversed.
     let (from, to) = (a + 180.0, b + 180.0);
     let span = (to - from).rem_euclid(360.0);
@@ -185,7 +189,7 @@ fn sector(it: &mut std::str::Split<'_, char>) -> Option<Symbol> {
     let n = ((span / 3.0).ceil() as usize).max(2);
     #[allow(clippy::cast_precision_loss)]
     let arc: Vec<[f32; 2]> = (0..=n)
-        .map(|i| on_bearing(from + span * i as f32 / n as f32, SECTOR_ARC_MM))
+        .map(|i| on_bearing(from + span * i as f32 / n as f32, radius))
         .collect();
     let mut black = dashed_leg(from, SECTOR_LEG_MM);
     black.extend(dashed_leg(to, SECTOR_LEG_MM));
@@ -331,14 +335,92 @@ fn topmark(it: &mut std::str::Split<'_, char>) -> Option<Symbol> {
     Some(Symbol { parts })
 }
 
+/// Daymark board outlines (S-57 TOPSHP), mm, y up, standing on `[0, 0]`,
+/// convex.
+fn daymark_outline(shape: u16) -> Ring {
+    match shape {
+        12 => vec![[0.0, 0.3], [1.1, 1.4], [0.0, 2.5], [-1.1, 1.4]],
+        20 => vec![[-1.3, 0.3], [1.3, 0.3], [1.3, 1.9], [-1.3, 1.9]],
+        21 => vec![[-0.8, 0.3], [0.8, 0.3], [0.8, 2.7], [-0.8, 2.7]],
+        24 => vec![[-1.2, 0.3], [1.2, 0.3], [0.0, 2.4]],
+        25 => vec![[0.0, 0.3], [1.2, 2.4], [-1.2, 2.4]],
+        // Square (19) and the default.
+        _ => vec![[-1.0, 0.3], [1.0, 0.3], [1.0, 2.3], [-1.0, 2.3]],
+    }
+}
+
+/// A daymark (`R_DAY_{shape}_{colours}_{pattern}_{on}`): the board in its
+/// colour bands with a black edge, on a beacon's top (on = 1), a buoy's
+/// top (2), or on its own position (0).
+fn daymark(it: &mut std::str::Split<'_, char>) -> Option<Symbol> {
+    let shape: u16 = it.next()?.parse().ok()?;
+    let colours: Vec<u16> = it
+        .next()?
+        .split('-')
+        .filter_map(|s| s.parse().ok())
+        .collect();
+    let pattern: u8 = it.next()?.parse().ok()?;
+    let base = match it.next()? {
+        "1" => [0.0, 4.6],
+        "2" => lean([0.0, 5.0]),
+        _ => [0.0, 0.0],
+    };
+    let at = |p: [f32; 2]| [p[0] + base[0], p[1] + base[1]];
+    let outline = daymark_outline(shape);
+    let colours = if colours.is_empty() { vec![0] } else { colours };
+    let mut parts: Vec<(String, u8, Arc<Glyph>)> = Vec::new();
+    for (band, code) in bands(&outline, colours.len(), pattern)
+        .into_iter()
+        .zip(&colours)
+    {
+        if band.len() < 3 {
+            continue;
+        }
+        let token = if *code == 0 {
+            "CHGRF"
+        } else {
+            colour_token(*code)
+        };
+        parts.push((
+            token.into(),
+            0,
+            Arc::new(Glyph {
+                fills: vec![vec![band.into_iter().map(at).collect()]],
+                strokes: Vec::new(),
+            }),
+        ));
+    }
+    parts.push((
+        "CHBLK".into(),
+        0,
+        Arc::new(Glyph {
+            fills: Vec::new(),
+            strokes: vec![
+                GlyphStroke {
+                    points: outline.into_iter().map(at).collect(),
+                    width_mm: 0.2,
+                    closed: true,
+                },
+                GlyphStroke {
+                    points: vec![base, at([0.0, 0.3])],
+                    width_mm: 0.3,
+                    closed: false,
+                },
+            ],
+        }),
+    ));
+    Some(Symbol { parts })
+}
+
 /// Builds a buoy (`R_BOY_...`), beacon (`R_BCN_...`), sector light
-/// (`R_SEC_...`) or topmark (`R_TOP_...`) symbol.
+/// (`R_SEC_...`), topmark (`R_TOP_...`) or daymark (`R_DAY_...`) symbol.
 pub fn generated(name: &str) -> Option<Symbol> {
     let mut it = name.strip_prefix("R_")?.split('_');
     let kind = it.next()?;
     match kind {
         "SEC" => return sector(&mut it),
         "TOP" => return topmark(&mut it),
+        "DAY" => return daymark(&mut it),
         _ => {}
     }
     let shape: u8 = it.next()?.parse().ok()?;
@@ -349,6 +431,8 @@ pub fn generated(name: &str) -> Option<Symbol> {
         .filter_map(|s| s.parse().ok())
         .collect();
     let pattern: u8 = it.next().and_then(|s| s.parse().ok()).unwrap_or(1);
+    // `_M` at the end: a mooring buoy, with its ring on top.
+    let mooring = it.next() == Some("M");
     let (outline, leaning) = match kind {
         "BOY" => (buoy_outline(shape), true),
         "BCN" => (beacon_outline(shape), false),
@@ -375,21 +459,34 @@ pub fn generated(name: &str) -> Option<Symbol> {
         };
         parts.push((token.into(), 0, Arc::new(glyph)));
     }
+    let top = outline.iter().map(|p| p[1]).fold(f32::MIN, f32::max);
     let outline_pts: Vec<_> = outline.into_iter().map(tilt).collect();
+    let mut ring = Vec::new();
+    if mooring {
+        let c = tilt([0.0, top + 0.5]);
+        ring.push(GlyphStroke {
+            points: circle(c[0], c[1], 0.45, 0.45, 12),
+            width_mm: 0.3,
+            closed: true,
+        });
+    }
     let black = Glyph {
         fills: Vec::new(),
-        strokes: vec![
-            GlyphStroke {
-                points: outline_pts,
-                width_mm: 0.3,
-                closed: true,
-            },
-            GlyphStroke {
-                points: circle(0.0, 0.0, POSITION_MM, POSITION_MM, 16),
-                width_mm: 0.3,
-                closed: true,
-            },
-        ],
+        strokes: ring
+            .into_iter()
+            .chain([
+                GlyphStroke {
+                    points: outline_pts,
+                    width_mm: 0.3,
+                    closed: true,
+                },
+                GlyphStroke {
+                    points: circle(0.0, 0.0, POSITION_MM, POSITION_MM, 16),
+                    width_mm: 0.3,
+                    closed: true,
+                },
+            ])
+            .collect(),
     };
     parts.push(("CHBLK".into(), 0, Arc::new(black)));
     Some(Symbol { parts })
@@ -430,6 +527,15 @@ mod tests {
         let b = generated("R_BCN_1_6__").expect("beacon");
         assert_eq!(b.parts[0].0, "CHYLW");
         assert!(generated("R_XXX_1_3").is_none());
+        // A mooring buoy has one more black ring than a plain one.
+        let rings = |n: &str| {
+            generated(n)
+                .expect("buoy")
+                .parts
+                .last()
+                .map_or(0, |p| p.2.strokes.len())
+        };
+        assert_eq!(rings("R_BOY_6_1-5_1_M"), rings("R_BOY_6_1-5_1") + 1);
         assert!(generated("BOYCAN01").is_none());
         assert_eq!(
             generated("R_BOY_4__1").expect("no colour").parts[0].0,
@@ -465,6 +571,25 @@ mod tests {
                 .any(|p| (p[0] - south[0]).hypot(p[1] - south[1]) < 0.6)
         );
         assert!(arc.iter().all(|p| p[1] < SECTOR_ARC_MM * 0.95));
+    }
+
+    #[test]
+    fn daymarks_in_their_colours() {
+        // A red-white-red board in vertical stripes on a beacon.
+        let d = generated("R_DAY_21_3-1-3_2_1").expect("daymark");
+        let tokens: Vec<_> = d.parts.iter().map(|p| p.0.as_str()).collect();
+        assert_eq!(tokens, ["CHRED", "CHWHT", "CHRED", "CHBLK"]);
+        let low = d.parts[0].2.fills[0]
+            .iter()
+            .flatten()
+            .map(|p| p[1])
+            .fold(f32::MAX, f32::min);
+        assert!(low > 4.6, "{low}");
+        // No colour: grey.
+        assert_eq!(
+            generated("R_DAY_19__1_0").expect("grey").parts[0].0,
+            "CHGRF"
+        );
     }
 
     #[test]

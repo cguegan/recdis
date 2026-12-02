@@ -818,7 +818,7 @@ table = "PAPER_CHART"
 priority = 8
 category = "standard"
 group = 27025
-draw = "SY(DAYSQR01)"
+draw = "CS(R_DAYMAR01)"
 
 [[entry]]
 class = "DAYMAR"
@@ -827,7 +827,7 @@ when = ["TOPSHP24"]
 priority = 8
 category = "standard"
 group = 27025
-draw = "SY(DAYTRI01)"
+draw = "CS(R_DAYMAR01)"
 
 [[entry]]
 class = "DAYMAR"
@@ -836,7 +836,7 @@ when = ["TOPSHP25"]
 priority = 8
 category = "standard"
 group = 27025
-draw = "SY(DAYTRI05)"
+draw = "CS(R_DAYMAR01)"
 
 [[entry]]
 class = "SBDARE"
