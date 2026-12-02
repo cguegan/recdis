@@ -21,6 +21,10 @@
 //!
 //! `recdis-tools gdal-compare <folder> [--verbose]` compares every cell
 //! with GDAL's `ogrinfo` (see the `gdal_compare` module).
+//!
+//! `recdis-tools symbols --out FILE.png [--palette day|dusk|night]
+//! [--dpi D]` draws every symbol of the open library, with examples of the
+//! generated buoys and beacons, each labelled with its name.
 
 mod gdal_compare;
 
@@ -41,6 +45,7 @@ fn usage() -> ExitCode {
     eprintln!(
         "       recdis-tools render <folder> --centre LAT LON --scale N --out FILE.png [--size WxH] [--palette day|dusk|night] [--safety M] [--category base|standard|other] [--plain] [--dpi D]"
     );
+    eprintln!("       recdis-tools symbols --out FILE.png [--palette day|dusk|night] [--dpi D]");
     ExitCode::from(2)
 }
 
@@ -57,6 +62,15 @@ fn main() -> ExitCode {
     }
     if cmd == "gdal-compare" {
         return gdal_compare::run(rest);
+    }
+    if cmd == "symbols" {
+        return match try_symbols(rest) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("{e}");
+                ExitCode::FAILURE
+            }
+        };
     }
     if cmd != "s57-info" {
         return usage();
@@ -363,6 +377,91 @@ fn render(args: &[String]) -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+fn write_png(out: &str, img: &recdis_render::Image) -> Result<(), String> {
+    let file = std::fs::File::create(out).map_err(|e| format!("{out}: {e}"))?;
+    let mut enc = png::Encoder::new(std::io::BufWriter::new(file), img.width, img.height);
+    enc.set_color(png::ColorType::Rgba);
+    enc.set_depth(png::BitDepth::Eight);
+    enc.write_header()
+        .and_then(|mut wr| wr.write_image_data(&img.rgba))
+        .map_err(|e| e.to_string())
+}
+
+/// Draws every symbol of the open library, labelled, into a PNG.
+fn try_symbols(args: &[String]) -> Result<(), String> {
+    use recdis_model::LonLat;
+    use recdis_portrayal::Palette;
+    use recdis_portrayal::s52::library::Library;
+    use recdis_portrayal::s52::sheet;
+    use recdis_render::{Headless, Scene, View};
+
+    let mut out = None;
+    let mut palette = Palette::Day;
+    let mut dpi = 96.0;
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--out" => out = it.next().cloned(),
+            "--dpi" => {
+                dpi = it
+                    .next()
+                    .and_then(|v| v.parse::<f64>().ok())
+                    .ok_or("--dpi needs a number")?;
+            }
+            "--palette" => {
+                palette = match it.next().map(String::as_str) {
+                    Some("day") => Palette::Day,
+                    Some("dusk") => Palette::Dusk,
+                    Some("night") => Palette::Night,
+                    _ => return Err("palette is day, dusk or night".into()),
+                }
+            }
+            other => return Err(format!("unknown option {other}")),
+        }
+    }
+    let out = out.ok_or("--out is required")?;
+    let lib = Library::builtin();
+    let mut names: Vec<_> = lib.symbols.keys().cloned().collect();
+    names.sort();
+    let mut entries: Vec<(String, String)> = names.into_iter().map(|n| (n.clone(), n)).collect();
+    entries.extend(sheet::generated_examples());
+    let columns = 6;
+    // 1:10,000: a 30 mm cell is 300 m.
+    let (scale, cell_mm) = (10_000.0, 30.0);
+    let cell_m = cell_mm * scale / 1000.0;
+    let rows = entries.len().div_ceil(columns);
+    let px_per_mm = dpi / 25.4;
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        clippy::cast_precision_loss
+    )]
+    let (w, h) = (
+        (columns as f64 * cell_mm * px_per_mm) as u32,
+        (rows as f64 * cell_mm * px_per_mm) as u32,
+    );
+    let deg = cell_m / 111_320.0;
+    #[allow(clippy::cast_precision_loss)]
+    let view = View {
+        centre: LonLat {
+            lon: columns as f64 * deg / 2.0,
+            lat: -(rows as f64) * deg / 2.0,
+        },
+        scale,
+        width_px: w,
+        height_px: h,
+        px_per_mm,
+    };
+    let list = sheet::sheet(&lib, &entries, columns, cell_m);
+    let mut gpu = Headless::new().map_err(|e| e.to_string())?;
+    let img = gpu
+        .render(&Scene::build(&list, palette), &view)
+        .map_err(|e| e.to_string())?;
+    write_png(&out, &img)?;
+    println!("{} symbols drawn into {out}", entries.len());
+    Ok(())
 }
 
 fn try_render(args: &[String]) -> Result<(), String> {

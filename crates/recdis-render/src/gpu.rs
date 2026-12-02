@@ -18,10 +18,16 @@ struct Uniforms {
     srgb_encode: f32,
 }
 
-struct Mesh {
+/// One GPU buffer pair: a piece of the scene small enough for the
+/// device's largest buffer.
+struct Piece {
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
     count: u32,
+}
+
+struct Mesh {
+    pieces: Vec<Piece>,
     origin: recdis_model::mercator::Projected,
 }
 
@@ -37,7 +43,7 @@ pub struct ChartRenderer {
 impl std::fmt::Debug for ChartRenderer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ChartRenderer")
-            .field("indices", &self.mesh.as_ref().map_or(0, |m| m.count))
+            .field("pieces", &self.mesh.as_ref().map_or(0, |m| m.pieces.len()))
             .finish_non_exhaustive()
     }
 }
@@ -137,22 +143,41 @@ impl ChartRenderer {
             self.mesh = None;
             return;
         }
-        let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("recdis chart vertices"),
-            contents: bytemuck::cast_slice(&scene.vertices),
-            usage: wgpu::BufferUsages::VERTEX,
-        });
-        let indices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("recdis chart indices"),
-            contents: bytemuck::cast_slice(&scene.indices),
-            usage: wgpu::BufferUsages::INDEX,
-        });
+        let max_bytes = device.limits().max_buffer_size;
+        let vertex_size = std::mem::size_of::<Vertex>() as u64;
+        let index_room = max_bytes / 4;
+        // Indices take up to three per vertex in our meshes; keep both
+        // buffers of a piece under the limit.
         #[allow(clippy::cast_possible_truncation)]
-        let count = scene.indices.len() as u32;
+        let max_vertices = (max_bytes / vertex_size).min(index_room / 3) as usize;
+        let pieces = scene
+            .pieces(max_vertices)
+            .into_iter()
+            .map(|(vr, ir)| {
+                #[allow(clippy::cast_possible_truncation)]
+                let base = vr.start as u32;
+                let local: Vec<u32> = scene.indices[ir].iter().map(|i| i - base).collect();
+                let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("recdis chart vertices"),
+                    contents: bytemuck::cast_slice(&scene.vertices[vr]),
+                    usage: wgpu::BufferUsages::VERTEX,
+                });
+                let indices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("recdis chart indices"),
+                    contents: bytemuck::cast_slice(&local),
+                    usage: wgpu::BufferUsages::INDEX,
+                });
+                #[allow(clippy::cast_possible_truncation)]
+                let count = local.len() as u32;
+                Piece {
+                    vertices,
+                    indices,
+                    count,
+                }
+            })
+            .collect();
         self.mesh = Some(Mesh {
-            vertices,
-            indices,
-            count,
+            pieces,
             origin: scene.origin,
         });
     }
@@ -178,8 +203,12 @@ impl ChartRenderer {
         let Some(m) = &self.mesh else { return };
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &self.bind_group, &[]);
-        pass.set_vertex_buffer(0, m.vertices.slice(..));
-        pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-        pass.draw_indexed(0..m.count, 0, 0..1);
+        // Pieces are drawn in scene order, so later items still cover
+        // earlier ones.
+        for p in &m.pieces {
+            pass.set_vertex_buffer(0, p.vertices.slice(..));
+            pass.set_index_buffer(p.indices.slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(0..p.count, 0, 0..1);
+        }
     }
 }

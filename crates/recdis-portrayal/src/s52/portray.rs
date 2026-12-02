@@ -7,12 +7,16 @@ use super::csp::{self, CellContext};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use super::instruction::{Instruction, Rotation};
+use super::instruction::{Instruction, Rotation, TextSource, TextStyle};
 use super::library::Library;
 use super::lookup::Table;
 use super::settings::MarinerSettings;
 use super::symbols::Symbol;
+use super::text;
 use crate::display::{ColourToken, DisplayList, DrawItem, Palette, Rgba, Shape};
+
+/// Body size of sounding figures, mm.
+const SOUNDING_MM: f32 = 3.0;
 
 /// One unit of `LS` width in millimetres (S-52: 0.32 mm).
 const LINE_UNIT_MM: f32 = 0.32;
@@ -25,7 +29,7 @@ enum Rank {
     Point,
 }
 
-fn resolve(lib: &Library, token: &str, transparency: u8) -> ColourToken {
+pub(crate) fn resolve(lib: &Library, token: &str, transparency: u8) -> ColourToken {
     let alpha = match transparency {
         0 => 255,
         1 => 191,
@@ -79,6 +83,8 @@ struct Painter<'a> {
     items: Vec<(u8, Rank, DrawItem)>,
     /// Symbols built for this display list, shared by every use.
     built: HashMap<String, Option<Arc<Symbol>>>,
+    /// Draw text.
+    text: bool,
 }
 
 /// The middle of a ring's bounding box, for a symbol on an area.
@@ -98,6 +104,52 @@ fn centre(ring: &[LonLat]) -> Option<LonLat> {
 }
 
 impl Painter<'_> {
+    fn text(&mut self, f: &Feature, priority: u8, t: &str, style: &TextStyle, sc: Option<u32>) {
+        let pos = match &f.geometry {
+            Geometry::Point(p) => Some(*p),
+            Geometry::Area(polys) => polys.first().and_then(|p| centre(&p.exterior)),
+            Geometry::Lines(l) => l.first().and_then(|l| l.get(l.len() / 2)).copied(),
+            _ => None,
+        };
+        let Some(pos) = pos else { return };
+        // CHARS: style, weight, width, then the body size in points.
+        let size_pt: f32 = style
+            .chars
+            .get(3..)
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(10.0);
+        let size_mm = size_pt * text::MM_PER_PT;
+        let h = match style.hjust {
+            2 => text::HAlign::Right,
+            3 => text::HAlign::Left,
+            _ => text::HAlign::Centre,
+        };
+        let v = match style.vjust {
+            1 => text::VAlign::Bottom,
+            3 => text::VAlign::Top,
+            _ => text::VAlign::Centre,
+        };
+        // Offsets are in body sizes, y down on the screen.
+        #[allow(clippy::cast_precision_loss)]
+        let offset = [
+            style.x_offset as f32 * size_mm,
+            -(style.y_offset as f32) * size_mm,
+        ];
+        let glyph = Arc::new(text::layout(t, size_mm, h, v, offset));
+        let c = resolve(self.lib, &style.colour, 0);
+        self.push(
+            priority,
+            Rank::Point,
+            c,
+            sc,
+            Shape::Glyph {
+                pos,
+                rotation_deg: 0.0,
+                glyph,
+            },
+        );
+    }
+
     fn symbol(&mut self, name: &str) -> Option<Arc<Symbol>> {
         let lib = self.lib;
         self.built
@@ -197,7 +249,32 @@ impl Painter<'_> {
                     );
                 }
             }
-            // Patterns, complex lines and text come with the symbol renderer.
+            Instruction::Text {
+                text: source,
+                style,
+            } if self.text => {
+                let t = match source {
+                    TextSource::Literal(t) => Some(t.clone()),
+                    TextSource::Attribute(a) => f.attribute(a).map(ToString::to_string),
+                };
+                if let Some(t) = t.filter(|t| !t.trim().is_empty()) {
+                    self.text(f, priority, &t, style, sc);
+                }
+            }
+            Instruction::FormattedText {
+                format,
+                attributes,
+                style,
+            } if self.text => {
+                let values: Vec<Option<String>> = attributes
+                    .iter()
+                    .map(|a| f.attribute(a).map(ToString::to_string))
+                    .collect();
+                if let Some(t) = text::printf(format, &values).filter(|t| !t.trim().is_empty()) {
+                    self.text(f, priority, &t, style, sc);
+                }
+            }
+            // Patterns and complex lines come next.
             _ => {}
         }
     }
@@ -214,20 +291,33 @@ pub fn portray(cells: &[&Dataset], lib: &Library, s: &MarinerSettings) -> Displa
             lib,
             items: Vec::new(),
             built: HashMap::new(),
+            text: s.text,
         };
         for f in &cell.features {
             let sc = if s.ignore_scamin { None } else { scamin(f) };
             if let Geometry::Soundings(snd) = &f.geometry {
                 if s.shows(super::settings::DisplayCategory::Other) {
                     for x in snd {
-                        let o = csp::soundg(x.depth, s);
-                        let point = Feature {
-                            geometry: Geometry::Point(x.pos),
-                            ..f.clone()
+                        // Soundings at or shallower than the safety depth
+                        // stand out (SOUNDG03).
+                        let token = if x.depth <= s.safety_depth {
+                            "SNDG2"
+                        } else {
+                            "SNDG1"
                         };
-                        for i in &o.instructions {
-                            p.draw(&point, 6, i, sc);
-                        }
+                        let c = resolve(lib, token, 0);
+                        let glyph = Arc::new(text::sounding(x.depth, SOUNDING_MM));
+                        p.push(
+                            6,
+                            Rank::Point,
+                            c,
+                            sc,
+                            Shape::Glyph {
+                                pos: x.pos,
+                                rotation_deg: 0.0,
+                                glyph,
+                            },
+                        );
                     }
                 }
                 continue;

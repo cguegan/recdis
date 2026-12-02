@@ -17,5 +17,7 @@ pub mod library;
 pub mod lookup;
 pub mod portray;
 pub mod settings;
+pub mod sheet;
 pub mod symbols;
+pub mod text;
 pub mod vector;
