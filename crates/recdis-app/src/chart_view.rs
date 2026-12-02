@@ -117,31 +117,41 @@ impl ChartView {
     /// Opens a folder of ENCs and shows all of it.
     pub fn open(&mut self, folder: &Path) {
         match ChartStore::open(folder) {
-            Ok((store, issues)) => {
-                let all = store
-                    .cells()
-                    .iter()
-                    .flat_map(|c| c.bbox.split_antimeridian())
-                    .reduce(BBox::union);
-                self.message = format!(
-                    "{} cells{}",
-                    store.cells().len(),
-                    if issues.is_empty() {
-                        String::new()
-                    } else {
-                        format!(", {} left out (cancelled or unreadable)", issues.len())
-                    }
-                );
-                self.view = all.map(|b| View::fit(b, 1000, 800, DEFAULT_PX_PER_MM));
-                self.fit = all;
-                self.store = Some(Arc::new(store));
-                self.shown = None;
-                self.building = None;
-                self.cells.clear();
-                self.pick = None;
-            }
+            Ok((store, issues)) => self.show_store(store, issues.len()),
             Err(e) => self.message = e.to_string(),
         }
+    }
+
+    /// Shows a chart store (opened from a folder or from the chart
+    /// library), all of it. `left_out` counts the cells that could not be
+    /// opened.
+    pub fn show_store(&mut self, store: ChartStore, left_out: usize) {
+        let all = store
+            .cells()
+            .iter()
+            .flat_map(|c| c.bbox.split_antimeridian())
+            .reduce(BBox::union);
+        self.message = format!(
+            "{} cells{}",
+            store.cells().len(),
+            if left_out == 0 {
+                String::new()
+            } else {
+                format!(", {left_out} left out (cancelled, unreadable or no permit)")
+            }
+        );
+        self.view = all.map(|b| View::fit(b, 1000, 800, DEFAULT_PX_PER_MM));
+        self.fit = all;
+        self.store = Some(Arc::new(store));
+        self.shown = None;
+        self.building = None;
+        self.cells.clear();
+        self.pick = None;
+    }
+
+    /// Shows a message in the status bar.
+    pub fn set_message(&mut self, message: impl Into<String>) {
+        self.message = message.into();
     }
 
     /// Centres the view on a position at a scale (denominator).
@@ -184,19 +194,21 @@ impl ChartView {
                     ui.selectable_value(&mut s.category, c, format!("{c:?}"));
                 }
             });
-        ui.checkbox(&mut s.two_shades, "Two shades");
-        ui.checkbox(&mut s.full_light_sectors, "Full-length sectors");
-        let mut symbolized = s.boundaries == BoundaryStyle::Symbolized;
-        if ui
-            .checkbox(&mut symbolized, "Symbolised boundaries")
-            .changed()
-        {
-            s.boundaries = if symbolized {
-                BoundaryStyle::Symbolized
-            } else {
-                BoundaryStyle::Plain
-            };
-        }
+        ui.menu_button("Display", |ui| {
+            ui.checkbox(&mut s.two_shades, "Two shades");
+            ui.checkbox(&mut s.full_light_sectors, "Full-length sectors");
+            let mut symbolized = s.boundaries == BoundaryStyle::Symbolized;
+            if ui
+                .checkbox(&mut symbolized, "Symbolised boundaries")
+                .changed()
+            {
+                s.boundaries = if symbolized {
+                    BoundaryStyle::Symbolized
+                } else {
+                    BoundaryStyle::Plain
+                };
+            }
+        });
     }
 
     /// Cursor position, scale and chart messages.
