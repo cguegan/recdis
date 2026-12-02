@@ -138,3 +138,65 @@ fn scamin_hides_items_at_smaller_scales() {
     let img = h.render(&scene, &view).expect("renders");
     assert!(!close(img.pixel(32, 32), aid));
 }
+
+#[test]
+fn glyphs_keep_their_size_and_turn() {
+    use recdis_portrayal::display::Glyph;
+    use std::sync::Arc;
+    let Some(mut h) = headless() else { return };
+    // A bar 4 mm long and 1 mm wide, pointing up from the pivot.
+    let bar = Arc::new(Glyph {
+        fills: vec![vec![vec![[-0.5, 0.0], [0.5, 0.0], [0.5, 4.0], [-0.5, 4.0]]]],
+        strokes: Vec::new(),
+    });
+    let item = |rotation_deg| DrawItem {
+        colour: ColourToken::AidToNavigation,
+        scamin: None,
+        shape: Shape::Glyph {
+            pos: p(0.0, 0.0),
+            rotation_deg,
+            glyph: Arc::clone(&bar),
+        },
+    };
+    let aid = Palette::Day.colour(ColourToken::AidToNavigation).0;
+    let mm = DEFAULT_PX_PER_MM;
+    for scale in [5_000.0, 50_000.0] {
+        let view = View {
+            centre: p(0.0, 0.0),
+            scale,
+            width_px: 100,
+            height_px: 100,
+            px_per_mm: mm,
+        };
+        let up = h
+            .render(
+                &Scene::build(
+                    &DisplayList {
+                        items: vec![item(0.0)],
+                    },
+                    Palette::Day,
+                ),
+                &view,
+            )
+            .expect("renders");
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let at = |mm_up: f64| (50.0 - mm_up * mm).round() as u32;
+        // Same length in millimetres at both scales; screen y grows down.
+        assert!(close(up.pixel(50, at(3.5)), aid), "scale {scale}");
+        assert!(!close(up.pixel(50, at(4.6)), aid), "scale {scale}");
+        // Turned 90 degrees clockwise it points right (east).
+        let right = h
+            .render(
+                &Scene::build(
+                    &DisplayList {
+                        items: vec![item(90.0)],
+                    },
+                    Palette::Day,
+                ),
+                &view,
+            )
+            .expect("renders");
+        assert!(close(right.pixel(50 + (3.5 * mm).round() as u32, 50), aid));
+        assert!(!close(right.pixel(50, at(3.5)), aid));
+    }
+}

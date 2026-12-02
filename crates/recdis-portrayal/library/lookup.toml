@@ -99,6 +99,22 @@ category = "other"
 group = 21010
 draw = "LS(DASH,1,CHMGD)"
 
+[[entry]]
+class = "OBSTRN"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 34050
+draw = "LS(DOTT,2,CHBLK)"
+
+[[entry]]
+class = "WRECKS"
+table = "PLAIN_BOUNDARIES"
+priority = 4
+category = "other"
+group = 34050
+draw = "LS(DOTT,2,CHBLK)"
+
 # ---- Lines ----
 
 [[entry]]
@@ -158,6 +174,150 @@ priority = 6
 category = "other"
 group = 21010
 draw = "SY(QUESMRK1)"
+[[entry]]
+class = "BOYLAT"
+table = "PAPER_CHART"
+priority = 8
+category = "standard"
+group = 27010
+draw = "CS(R_BUOY01)"
+
+[[entry]]
+class = "BOYCAR"
+table = "PAPER_CHART"
+priority = 8
+category = "standard"
+group = 27010
+draw = "CS(R_BUOY01)"
+
+[[entry]]
+class = "BOYSAW"
+table = "PAPER_CHART"
+priority = 8
+category = "standard"
+group = 27010
+draw = "CS(R_BUOY01)"
+
+[[entry]]
+class = "BOYSPP"
+table = "PAPER_CHART"
+priority = 8
+category = "standard"
+group = 27010
+draw = "CS(R_BUOY01)"
+
+[[entry]]
+class = "BOYISD"
+table = "PAPER_CHART"
+priority = 8
+category = "standard"
+group = 27010
+draw = "CS(R_BUOY01)"
+
+[[entry]]
+class = "BOYINB"
+table = "PAPER_CHART"
+priority = 8
+category = "standard"
+group = 27010
+draw = "CS(R_BUOY01)"
+
+[[entry]]
+class = "BOYGEN"
+table = "PAPER_CHART"
+priority = 8
+category = "standard"
+group = 27010
+draw = "CS(R_BUOY01)"
+
+[[entry]]
+class = "BCNLAT"
+table = "PAPER_CHART"
+priority = 8
+category = "standard"
+group = 27020
+draw = "CS(R_BCN01)"
+
+[[entry]]
+class = "BCNCAR"
+table = "PAPER_CHART"
+priority = 8
+category = "standard"
+group = 27020
+draw = "CS(R_BCN01)"
+
+[[entry]]
+class = "BCNSAW"
+table = "PAPER_CHART"
+priority = 8
+category = "standard"
+group = 27020
+draw = "CS(R_BCN01)"
+
+[[entry]]
+class = "BCNSPP"
+table = "PAPER_CHART"
+priority = 8
+category = "standard"
+group = 27020
+draw = "CS(R_BCN01)"
+
+[[entry]]
+class = "BCNISD"
+table = "PAPER_CHART"
+priority = 8
+category = "standard"
+group = 27020
+draw = "CS(R_BCN01)"
+
+[[entry]]
+class = "BCNGEN"
+table = "PAPER_CHART"
+priority = 8
+category = "standard"
+group = 27020
+draw = "CS(R_BCN01)"
+
+[[entry]]
+class = "LIGHTS"
+table = "PAPER_CHART"
+priority = 8
+category = "standard"
+group = 27070
+draw = "CS(LIGHTS06)"
+
+[[entry]]
+class = "UWTROC"
+table = "PAPER_CHART"
+priority = 4
+category = "other"
+group = 34050
+draw = "CS(OBSTRN07)"
+
+[[entry]]
+class = "OBSTRN"
+table = "PAPER_CHART"
+priority = 4
+category = "other"
+group = 34050
+draw = "CS(OBSTRN07)"
+
+[[entry]]
+class = "WRECKS"
+table = "PAPER_CHART"
+priority = 4
+category = "other"
+group = 34050
+draw = "CS(WRECKS05)"
+
+[[entry]]
+class = "ACHARE"
+table = "PAPER_CHART"
+priority = 6
+category = "standard"
+group = 26220
+draw = "SY(ACHARE02)"
+
 # ---- Points (simplified) ----
 
 [[entry]]
@@ -175,3 +335,147 @@ priority = 6
 category = "other"
 group = 21010
 draw = "SY(QUESMRK1)"
+
+[[entry]]
+class = "BOYLAT"
+table = "SIMPLIFIED"
+priority = 8
+category = "standard"
+group = 27010
+draw = "CS(R_BUOY01)"
+
+[[entry]]
+class = "BOYCAR"
+table = "SIMPLIFIED"
+priority = 8
+category = "standard"
+group = 27010
+draw = "CS(R_BUOY01)"
+
+[[entry]]
+class = "BOYSAW"
+table = "SIMPLIFIED"
+priority = 8
+category = "standard"
+group = 27010
+draw = "CS(R_BUOY01)"
+
+[[entry]]
+class = "BOYSPP"
+table = "SIMPLIFIED"
+priority = 8
+category = "standard"
+group = 27010
+draw = "CS(R_BUOY01)"
+
+[[entry]]
+class = "BOYISD"
+table = "SIMPLIFIED"
+priority = 8
+category = "standard"
+group = 27010
+draw = "CS(R_BUOY01)"
+
+[[entry]]
+class = "BOYINB"
+table = "SIMPLIFIED"
+priority = 8
+category = "standard"
+group = 27010
+draw = "CS(R_BUOY01)"
+
+[[entry]]
+class = "BOYGEN"
+table = "SIMPLIFIED"
+priority = 8
+category = "standard"
+group = 27010
+draw = "CS(R_BUOY01)"
+
+[[entry]]
+class = "BCNLAT"
+table = "SIMPLIFIED"
+priority = 8
+category = "standard"
+group = 27020
+draw = "CS(R_BCN01)"
+
+[[entry]]
+class = "BCNCAR"
+table = "SIMPLIFIED"
+priority = 8
+category = "standard"
+group = 27020
+draw = "CS(R_BCN01)"
+
+[[entry]]
+class = "BCNSAW"
+table = "SIMPLIFIED"
+priority = 8
+category = "standard"
+group = 27020
+draw = "CS(R_BCN01)"
+
+[[entry]]
+class = "BCNSPP"
+table = "SIMPLIFIED"
+priority = 8
+category = "standard"
+group = 27020
+draw = "CS(R_BCN01)"
+
+[[entry]]
+class = "BCNISD"
+table = "SIMPLIFIED"
+priority = 8
+category = "standard"
+group = 27020
+draw = "CS(R_BCN01)"
+
+[[entry]]
+class = "BCNGEN"
+table = "SIMPLIFIED"
+priority = 8
+category = "standard"
+group = 27020
+draw = "CS(R_BCN01)"
+
+[[entry]]
+class = "LIGHTS"
+table = "SIMPLIFIED"
+priority = 8
+category = "standard"
+group = 27070
+draw = "CS(LIGHTS06)"
+
+[[entry]]
+class = "UWTROC"
+table = "SIMPLIFIED"
+priority = 4
+category = "other"
+group = 34050
+draw = "CS(OBSTRN07)"
+
+[[entry]]
+class = "OBSTRN"
+table = "SIMPLIFIED"
+priority = 4
+category = "other"
+group = 34050
+draw = "CS(OBSTRN07)"
+
+[[entry]]
+class = "WRECKS"
+table = "SIMPLIFIED"
+priority = 4
+category = "other"
+group = 34050
+draw = "CS(WRECKS05)"
+
+[[entry]]
+class = "ACHARE"
+table = "SIMPLIFIED"
+priority = 6
+category = "standard"
+group = 26220
+draw = "SY(ACHARE02)"

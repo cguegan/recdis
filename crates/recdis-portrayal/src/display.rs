@@ -1,6 +1,8 @@
 //! The display list: what to draw, in drawing order, in geographic
 //! coordinates and physical sizes. Renderers project and scale it.
 
+use std::sync::Arc;
+
 use recdis_model::geometry::{LonLat, Polygon};
 
 /// A colour role. Renderers turn it into a colour through a [`Palette`], so
@@ -94,6 +96,27 @@ impl Palette {
     }
 }
 
+/// A stroked line of a glyph.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GlyphStroke {
+    /// Points in millimetres.
+    pub points: Vec<[f32; 2]>,
+    /// Line width in millimetres.
+    pub width_mm: f32,
+    /// Joins the last point to the first.
+    pub closed: bool,
+}
+
+/// One colour of a symbol, drawn at a fixed size on the screen: shapes in
+/// millimetres, x right and y up, around the symbol's pivot point.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Glyph {
+    /// Filled areas; each is a set of rings filled even-odd.
+    pub fills: Vec<Vec<Vec<[f32; 2]>>>,
+    /// Lines.
+    pub strokes: Vec<GlyphStroke>,
+}
+
 /// The geometry of one draw item.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Shape {
@@ -105,6 +128,17 @@ pub enum Shape {
         points: Vec<LonLat>,
         /// Width in millimetres.
         width_mm: f32,
+    },
+    /// A symbol part at a position, rotated clockwise by degrees from
+    /// north (screen up while the chart is north up). Shared glyphs let
+    /// renderers tessellate each symbol once.
+    Glyph {
+        /// Pivot position.
+        pos: LonLat,
+        /// Rotation in degrees, clockwise.
+        rotation_deg: f32,
+        /// Shapes.
+        glyph: Arc<Glyph>,
     },
     /// A filled dot of a given diameter in millimetres on the screen.
     Dot {

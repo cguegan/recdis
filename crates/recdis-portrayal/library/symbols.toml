@@ -1,0 +1,81 @@
+# Recdis open symbols.
+#
+# Each symbol: its pivot point and colour references, and a program in the
+# S-52 vector symbol language (units of 0.01 mm, y down). Drawn for Recdis,
+# with the sizes, pivots and colours the S-52 symbol catalogue gives for the
+# symbol of the same name; not copied from the IHO Presentation Library.
+#
+# Buoys and beacons are not listed here: Recdis draws them from their shape
+# and colour attributes (see `s52::symbols`).
+
+# Light flares, 7 mm long, pointing up from the light; the light procedure
+# turns them to 135 degrees.
+[symbol.LIGHTS11]
+pivot = [0, 0]
+colours = "ALITRDBCHBLK"
+draw = "SPA;PU0,-40;PM0;PD-110,-250,-100,-500,0,-705,100,-500,110,-250,0,-40;PM2;FP;SPB;SW1;PU0,-40;PD-110,-250,-100,-500,0,-705,100,-500,110,-250,0,-40"
+
+[symbol.LIGHTS12]
+pivot = [0, 0]
+colours = "ALITGNBCHBLK"
+draw = "SPA;PU0,-40;PM0;PD-110,-250,-100,-500,0,-705,100,-500,110,-250,0,-40;PM2;FP;SPB;SW1;PU0,-40;PD-110,-250,-100,-500,0,-705,100,-500,110,-250,0,-40"
+
+[symbol.LIGHTS13]
+pivot = [0, 0]
+colours = "ALITYWBCHBLK"
+draw = "SPA;PU0,-40;PM0;PD-110,-250,-100,-500,0,-705,100,-500,110,-250,0,-40;PM2;FP;SPB;SW1;PU0,-40;PD-110,-250,-100,-500,0,-705,100,-500,110,-250,0,-40"
+
+# Isolated danger shallower than the safety contour: 7 mm magenta ring
+# with a cross.
+[symbol.ISODGR01]
+pivot = [0, 0]
+colours = "AISDNG"
+draw = "SPA;SW2;PU0,0;CI330;PU-230,-230;PD230,230;PU-230,230;PD230,-230"
+
+# Wreck showing hull or superstructure at chart datum.
+[symbol.WRECKS01]
+pivot = [0, 0]
+colours = "ACHGRDBCHBLK"
+draw = "SPA;PU-325,0;PM0;PD-200,-150,250,-150,325,0,-325,0;PM2;FP;PU-60,-150;PM0;PD-60,-320,60,-320,60,-150;PM2;FP;SPB;SW1;PU-325,0;PD325,0"
+
+# Non-dangerous wreck, depth unknown: the wreck sign.
+[symbol.WRECKS04]
+pivot = [0, 0]
+colours = "ACHBLK"
+draw = "SPA;SW1;PU-250,0;PD250,0;PU-130,-120;PD-130,120;PU0,-150;PD0,150;PU130,-120;PD130,120"
+
+# Dangerous wreck, depth unknown: the wreck sign in a dotted ring.
+[symbol.WRECKS05]
+pivot = [0, 0]
+colours = "ADEPVSBCHBLK"
+draw = "SPA;PU0,0;PM0;CI280;PM2;FP;SPB;SW1;PU-200,0;PD200,0;PU-100,-110;PD-100,110;PU0,-140;PD0,140;PU100,-110;PD100,110;PU0,-280;PD;PU198,-198;PD;PU280,0;PD;PU198,198;PD;PU0,280;PD;PU-198,198;PD;PU-280,0;PD;PU-198,-198;PD"
+
+# Dangerous underwater rock of uncertain depth: a cross in a dotted ring.
+[symbol.UWTROC03]
+pivot = [0, 0]
+colours = "ADEPVSBCHBLK"
+draw = "SPA;PU0,0;PM0;CI200;PM2;FP;SPB;SW1;PU-120,0;PD120,0;PU0,-120;PD0,120;PU0,-200;PD;PU141,-141;PD;PU200,0;PD;PU141,141;PD;PU0,200;PD;PU-141,141;PD;PU-200,0;PD;PU-141,-141;PD"
+
+# Rock which covers and uncovers or is awash: a cross with dots.
+[symbol.UWTROC04]
+pivot = [0, 0]
+colours = "ACHBLK"
+draw = "SPA;SW1;PU-160,0;PD160,0;PU0,-160;PD0,160;PU-110,-110;PD;PU110,-110;PD;PU110,110;PD;PU-110,110;PD"
+
+# Obstruction, depth not stated: a dotted ring.
+[symbol.OBSTRN01]
+pivot = [0, 0]
+colours = "ADEPVSBCHBLK"
+draw = "SPA;PU0,0;PM0;CI205;PM2;FP;SPB;SW1;PU0,-205;PD;PU145,-145;PD;PU205,0;PD;PU145,145;PD;PU0,205;PD;PU-145,145;PD;PU-205,0;PD;PU-145,-145;PD"
+
+# Object not sufficiently described: a magenta question mark.
+[symbol.QUESMRK1]
+pivot = [0, 0]
+colours = "ACHMGD"
+draw = "SPA;SW2;PU-90,-130;PD-60,-190,0,-215,60,-200,95,-150,85,-90,40,-55,0,-30,0,40;PU0,170;PD"
+
+# Anchorage as a point: an anchor.
+[symbol.ACHARE02]
+pivot = [0, 0]
+colours = "ACHMGD"
+draw = "SPA;SW1;PU0,-250;CI40;PU0,-210;PD0,250;PU-120,-120;PD120,-120;PU-190,120;PD-120,210,0,250,120,210,190,120"

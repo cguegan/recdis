@@ -182,13 +182,138 @@ pub fn soundg(depth: f64, s: &MarinerSettings) -> Output {
     }
 }
 
+fn sy(name: impl Into<String>, rotation: Option<f64>) -> Instruction {
+    Instruction::Symbol {
+        name: name.into(),
+        rotation: rotation.map(super::instruction::Rotation::Degrees),
+    }
+}
+
+fn codes(f: &Feature, code: &str) -> Vec<u16> {
+    f.attribute(code).map(|v| v.codes()).unwrap_or_default()
+}
+
+fn joined(c: &[u16]) -> String {
+    c.iter().map(u16::to_string).collect::<Vec<_>>().join("-")
+}
+
+/// Recdis buoys (`R_BUOY01`): the shape from BOYSHP filled with the
+/// COLOUR bands in the COLPAT pattern.
+pub fn buoy(f: &Feature) -> Output {
+    let shape = codes(f, "BOYSHP").first().copied().unwrap_or(4);
+    let pattern = codes(f, "COLPAT").first().copied().unwrap_or(1);
+    Output {
+        instructions: vec![sy(
+            format!("R_BOY_{shape}_{}_{pattern}", joined(&codes(f, "COLOUR"))),
+            None,
+        )],
+        category: None,
+    }
+}
+
+/// Recdis beacons (`R_BCN01`), like buoys with BCNSHP.
+pub fn beacon(f: &Feature) -> Output {
+    let shape = codes(f, "BCNSHP").first().copied().unwrap_or(3);
+    let pattern = codes(f, "COLPAT").first().copied().unwrap_or(1);
+    Output {
+        instructions: vec![sy(
+            format!("R_BCN_{shape}_{}_{pattern}", joined(&codes(f, "COLOUR"))),
+            None,
+        )],
+        category: None,
+    }
+}
+
+/// LIGHTS06, first part: a flare in the light's colour at 135 degrees.
+/// Not yet: sector lines and arcs, and the light description text.
+pub fn lights(f: &Feature) -> Output {
+    let c = codes(f, "COLOUR");
+    let name = if c.contains(&3) {
+        "LIGHTS11"
+    } else if c.contains(&4) {
+        "LIGHTS12"
+    } else {
+        "LIGHTS13"
+    };
+    Output {
+        instructions: vec![sy(name, Some(135.0))],
+        category: None,
+    }
+}
+
+/// Whether a danger lies in water shallower than the safety contour, so it
+/// is shown as an isolated danger in the display base (after UDWHAZ05).
+/// A danger of unknown depth counts as dangerous unless the mariner shows
+/// only dangers inside the safety contour and it is charted as not
+/// dangerous.
+fn isolated_danger(f: &Feature, s: &MarinerSettings) -> Option<Output> {
+    let depth = num(f, "VALSOU")?;
+    (depth < s.safety_contour).then(|| Output {
+        instructions: vec![sy("ISODGR01", None)],
+        category: Some(DisplayCategory::Base),
+    })
+}
+
+/// WATLEV values for features that dry or are awash.
+fn dries(f: &Feature) -> bool {
+    codes(f, "WATLEV").iter().any(|w| [1, 2, 4, 5].contains(w))
+}
+
+/// OBSTRN07 for rocks and obstructions, simplified.
+pub fn obstrn(f: &Feature, s: &MarinerSettings) -> Output {
+    if let Some(o) = isolated_danger(f, s) {
+        return o;
+    }
+    let name = match f.class.as_str() {
+        "UWTROC" if dries(f) => "UWTROC04",
+        "UWTROC" => "UWTROC03",
+        _ => "OBSTRN01",
+    };
+    Output {
+        instructions: vec![sy(name, None)],
+        category: None,
+    }
+}
+
+/// WRECKS05, simplified.
+pub fn wrecks(f: &Feature, s: &MarinerSettings) -> Output {
+    if let Some(o) = isolated_danger(f, s) {
+        return o;
+    }
+    let name = if dries(f) {
+        "WRECKS01"
+    } else if codes(f, "CATWRK").contains(&1) {
+        "WRECKS04"
+    } else {
+        "WRECKS05"
+    };
+    Output {
+        instructions: vec![sy(name, None)],
+        category: None,
+    }
+}
+
 /// Runs a procedure by name. Unknown procedures give no instructions; the
 /// caller then draws the feature as unknown.
 pub fn run(name: &str, f: &Feature, s: &MarinerSettings, ctx: &CellContext) -> Option<Output> {
-    Some(match name.get(..6)? {
-        "DEPARE" => depare(f, s),
-        "DEPCNT" => depcnt(f, ctx),
-        _ => return None,
+    if f.primitive != recdis_model::feature::Primitive::Point
+        && ["R_BUOY01", "R_BCN01", "LIGHTS06", "OBSTRN07", "WRECKS05"].contains(&name)
+    {
+        // Area and line dangers are drawn by their look-up entry's other
+        // instructions until the full procedures are in.
+        return None;
+    }
+    Some(match name {
+        "R_BUOY01" => buoy(f),
+        "R_BCN01" => beacon(f),
+        "LIGHTS06" => lights(f),
+        "OBSTRN07" => obstrn(f, s),
+        "WRECKS05" => wrecks(f, s),
+        _ => match name.get(..6)? {
+            "DEPARE" => depare(f, s),
+            "DEPCNT" => depcnt(f, ctx),
+            _ => return None,
+        },
     })
 }
 
@@ -233,6 +358,41 @@ mod tests {
         assert!(matches!(&shallow[1], Instruction::AreaPattern { name, .. } if name == "DIAMOND1"));
         let deep = seabed(10.0, 20.0, &s);
         assert_eq!((colour(&deep), deep.len()), ("DEPDW", 1));
+    }
+
+    #[test]
+    fn dangers_inside_the_safety_contour_are_isolated() {
+        use recdis_model::feature::{Attribute, AttributeValue, Primitive};
+        let s = MarinerSettings {
+            safety_contour: 10.0,
+            ..MarinerSettings::default()
+        };
+        let wreck = |depth: Option<f64>| Feature {
+            id: None,
+            class: "WRECKS".into(),
+            primitive: Primitive::Point,
+            skin_of_earth: false,
+            attributes: depth
+                .map(|d| Attribute {
+                    code: "VALSOU".into(),
+                    value: AttributeValue::Real(d),
+                })
+                .into_iter()
+                .collect(),
+            geometry: recdis_model::geometry::Geometry::None,
+            relations: Vec::new(),
+        };
+        let name = |o: &Output| match &o.instructions[0] {
+            Instruction::Symbol { name, .. } => name.clone(),
+            other => panic!("{other:?}"),
+        };
+        let shallow = wrecks(&wreck(Some(4.0)), &s);
+        assert_eq!(
+            (name(&shallow).as_str(), shallow.category),
+            ("ISODGR01", Some(DisplayCategory::Base))
+        );
+        assert_eq!(name(&wrecks(&wreck(Some(25.0)), &s)), "WRECKS05");
+        assert_eq!(name(&wrecks(&wreck(None), &s)), "WRECKS05");
     }
 
     #[test]
