@@ -247,3 +247,36 @@ draw = "SPA;SW1;PU0,202;PD150,40,420,40,580,202,420,364,150,364,0,202;PU580,202;
 pivot = [0, 0]
 colours = "ACHMGD"
 draw = "SPA;SW1;PU0,0;CI300;PU0,-150;PM0;CI40;PM2;FP;SW2;PU0,-50;PD0,180"
+
+# ---- Symbols along complex lines (library/styles.toml). The line runs
+# along x through the pivot; negative y is the area's inside.
+
+# Restricted area boundary: a T, its stem into the area.
+[symbol.LCTEE01]
+pivot = [0, 0]
+colours = "ACHMGD"
+draw = "SPA;SW1;PU-120,0;PD120,0;PU0,0;PD0,-250"
+
+# Anchorage boundary: a small anchor inside the line.
+[symbol.LCANCH01]
+pivot = [0, 0]
+colours = "ACHMGF"
+draw = "SPA;SW1;PU0,-330;CI25;PU0,-305;PD0,-60;PU-70,-250;PD70,-250;PU-110,-120;PD-70,-70,0,-60,70,-70,110,-120"
+
+# Caution area boundary: an exclamation mark inside the line.
+[symbol.LCEXCL01]
+pivot = [0, 0]
+colours = "ATRFCF"
+draw = "SPA;SW2;PU0,-330;PD0,-140;PU0,-80;PM0;CI20;PM2;FP"
+
+# Cable: one wave of a zigzag along the line.
+[symbol.LCWAVE01]
+pivot = [0, 0]
+colours = "ACHMGD"
+draw = "SPA;SW1;PU-200,0;PD-100,-80,100,80,200,0"
+
+# Pipeline area boundary: a small ring on the line.
+[symbol.LCRING01]
+pivot = [0, 0]
+colours = "ACHGRD"
+draw = "SPA;SW1;PU0,0;CI50"

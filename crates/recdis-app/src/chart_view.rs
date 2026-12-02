@@ -14,7 +14,7 @@ use recdis_model::geometry::BBox;
 use recdis_portrayal::pick::{Report, describe, pick};
 use recdis_portrayal::s52::library::Library;
 use recdis_portrayal::s52::portray::portray;
-use recdis_portrayal::s52::settings::{DisplayCategory, MarinerSettings};
+use recdis_portrayal::s52::settings::{BoundaryStyle, DisplayCategory, MarinerSettings};
 use recdis_portrayal::{ColourToken, Palette};
 use recdis_render::view::DEFAULT_PX_PER_MM;
 use recdis_render::{ChartRenderer, Scene, View};
@@ -96,6 +96,7 @@ impl ChartView {
             settings: MarinerSettings {
                 safety_contour: 10.0,
                 safety_depth: 10.0,
+                boundaries: BoundaryStyle::Symbolized,
                 ..MarinerSettings::default()
             },
             library: Arc::new(Library::builtin()),
@@ -184,6 +185,17 @@ impl ChartView {
                 }
             });
         ui.checkbox(&mut s.two_shades, "Two shades");
+        let mut symbolized = s.boundaries == BoundaryStyle::Symbolized;
+        if ui
+            .checkbox(&mut symbolized, "Symbolised boundaries")
+            .changed()
+        {
+            s.boundaries = if symbolized {
+                BoundaryStyle::Symbolized
+            } else {
+                BoundaryStyle::Plain
+            };
+        }
     }
 
     /// Cursor position, scale and chart messages.

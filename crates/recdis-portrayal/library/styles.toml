@@ -53,22 +53,32 @@ colour = "CHGRF"
 # Restricted area boundary.
 [line.RESARE51]
 draw = "LS(DASH,2,CHMGD)"
+symbol = "LCTEE01"
+spacing = 12.0
 
 # Anchorage boundary.
 [line.ACHARE51]
 draw = "LS(DASH,2,CHMGF)"
+symbol = "LCANCH01"
+spacing = 30.0
 
 # Caution area boundary.
 [line.CTNARE51]
 draw = "LS(DASH,2,TRFCF)"
+symbol = "LCEXCL01"
+spacing = 30.0
 
 # Submarine cable area boundary.
 [line.CBLARE51]
 draw = "LS(DASH,2,CHMGD)"
+symbol = "LCWAVE01"
+spacing = 20.0
 
 # Pipeline area boundary.
 [line.PIPARE51]
 draw = "LS(DASH,2,CHGRD)"
+symbol = "LCRING01"
+spacing = 15.0
 
 # Navigation or fairway boundary.
 [line.NAVARE51]
@@ -76,7 +86,9 @@ draw = "LS(DASH,1,CHGRF)"
 
 # Submarine cable.
 [line.CBLSUB06]
-draw = "LS(DASH,2,CHMGD)"
+draw = "LS(SOLD,1,CHMGD)"
+symbol = "LCWAVE01"
+spacing = 6.0
 
 # Overhead cable.
 [line.CBLOHD01]

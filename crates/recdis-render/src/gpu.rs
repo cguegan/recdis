@@ -94,8 +94,9 @@ impl ChartRenderer {
             2 => Float32,
             3 => Float32x4,
             4 => Float32,
-            5 => Float32x3,
-            6 => Float32x3
+            5 => Float32,
+            6 => Float32x3,
+            7 => Float32x3
         ];
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("recdis chart pipeline"),

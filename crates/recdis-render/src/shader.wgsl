@@ -25,11 +25,13 @@ struct VertexIn {
     @location(2) half_width_mm: f32,
     @location(3) colour: vec4<f32>,
     @location(4) scamin: f32,
+    // Hidden at scales larger than this (denominator smaller); 0: never.
+    @location(5) scamax: f32,
     // Metres along the line, dash and gap in mm (gap 0: solid).
-    @location(5) dash: vec3<f32>,
+    @location(6) dash: vec3<f32>,
     // Area pattern: kind (0 none, 1 diagonal, 2 cross, 3 dots), spacing
     // and width in mm.
-    @location(6) hatch: vec3<f32>,
+    @location(7) hatch: vec3<f32>,
 };
 
 struct VertexOut {
@@ -47,7 +49,7 @@ fn vs_main(v: VertexIn) -> VertexOut {
     let px = (v.pos - u.centre) / u.metres_per_px + v.normal * v.half_width_mm * u.px_per_mm;
     var out: VertexOut;
     out.clip = vec4<f32>(px / half, 0.0, 1.0);
-    if (u.scale > v.scamin) {
+    if (u.scale > v.scamin || u.scale < v.scamax) {
         // Below SCAMIN: move every vertex outside the clip volume, so the
         // triangle is dropped.
         out.clip = vec4<f32>(2.0, 2.0, 2.0, 1.0);

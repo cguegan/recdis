@@ -298,7 +298,7 @@ mod tests {
             .map(|i| match i.shape {
                 Shape::Area(_) | Shape::Pattern { .. } => 'a',
                 Shape::Line { .. } => 'l',
-                Shape::Dot { .. } | Shape::Glyph { .. } => 'p',
+                Shape::Dot { .. } | Shape::Glyph { .. } | Shape::LineGlyphs { .. } => 'p',
             })
             .collect();
         assert_eq!(kinds, vec!['a', 'l', 'p']);

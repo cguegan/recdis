@@ -85,6 +85,8 @@ struct Painter<'a> {
     built: HashMap<String, Option<Arc<Symbol>>>,
     /// Draw text.
     text: bool,
+    /// Largest scale symbols along lines are laid out for.
+    finest_scale: u32,
 }
 
 /// The middle of a ring's bounding box, for a symbol on an area.
@@ -234,12 +236,34 @@ impl Painter<'_> {
                 }
             }
             Instruction::ComplexLine { name } => {
-                // Drawn with the simple lines its style is made of; the
-                // symbols an official library sets along the line come
-                // later.
+                // Drawn with the simple lines its style is made of, then
+                // its symbol repeated along the line.
                 if let Some(style) = self.lib.line_styles.get(name) {
                     for i in style.clone() {
                         self.draw(f, priority, &i, sc);
+                    }
+                }
+                let Some(ls) = self.lib.line_symbols.get(name).cloned() else {
+                    return;
+                };
+                let Some(sym) = self.symbol(&ls.symbol) else {
+                    return;
+                };
+                for points in inside_left(&f.geometry) {
+                    for (token, transparency, glyph) in &sym.parts {
+                        let c = resolve(self.lib, token, *transparency);
+                        self.push(
+                            priority,
+                            Rank::Line,
+                            c,
+                            sc,
+                            Shape::LineGlyphs {
+                                points: points.clone(),
+                                glyph: Arc::clone(glyph),
+                                spacing_mm: ls.spacing_mm,
+                                finest_scale: self.finest_scale,
+                            },
+                        );
                     }
                 }
             }
@@ -329,6 +353,7 @@ pub fn portray(cells: &[&Dataset], lib: &Library, s: &MarinerSettings) -> Displa
             items: Vec::new(),
             built: HashMap::new(),
             text: s.text,
+            finest_scale: (cell.compilation_scale / 4).max(1000),
         };
         for f in &cell.features {
             let sc = if s.ignore_scamin { None } else { scamin(f) };
@@ -388,6 +413,37 @@ pub fn portray(cells: &[&Dataset], lib: &Library, s: &MarinerSettings) -> Displa
         out.extend(p.items.into_iter().map(|(_, _, i)| i));
     }
     DisplayList { items: out }
+}
+
+/// The lines of a feature for symbols along them: line features as they
+/// are, area rings turned so the area's inside is on the left (exterior
+/// rings anticlockwise, holes clockwise).
+fn inside_left(g: &Geometry) -> Vec<Vec<LonLat>> {
+    fn signed_area(r: &[LonLat]) -> f64 {
+        r.iter()
+            .zip(r.iter().cycle().skip(1))
+            .map(|(a, b)| a.lon * b.lat - b.lon * a.lat)
+            .sum::<f64>()
+            / 2.0
+    }
+    let turned = |r: &Vec<LonLat>, anticlockwise: bool| {
+        let mut r = r.clone();
+        if (signed_area(&r) > 0.0) != anticlockwise {
+            r.reverse();
+        }
+        r
+    };
+    match g {
+        Geometry::Lines(lines) => lines.clone(),
+        Geometry::Area(polys) => polys
+            .iter()
+            .flat_map(|p| {
+                std::iter::once(turned(&p.exterior, true))
+                    .chain(p.holes.iter().map(|h| turned(h, false)))
+            })
+            .collect(),
+        _ => Vec::new(),
+    }
 }
 
 #[cfg(test)]
@@ -494,7 +550,7 @@ mod tests {
                 Shape::Area(_) | Shape::Pattern { .. } => 'a',
                 Shape::Line { width_mm, .. } if *width_mm > 0.5 => 'L',
                 Shape::Line { .. } => 'l',
-                Shape::Dot { .. } | Shape::Glyph { .. } => 'p',
+                Shape::Dot { .. } | Shape::Glyph { .. } | Shape::LineGlyphs { .. } => 'p',
             })
             .collect()
     }
@@ -522,5 +578,22 @@ mod tests {
             panic!("not fixed")
         };
         assert_eq!(Some(c[0]), lib.colours.get("DEPMS", Palette::Day));
+    }
+
+    #[test]
+    fn area_rings_turn_inside_to_the_left() {
+        use recdis_model::geometry::Polygon;
+        let p = |lon, lat| LonLat { lon, lat };
+        // Clockwise exterior, anticlockwise hole: both get turned.
+        let poly = Polygon {
+            exterior: vec![p(0.0, 0.0), p(0.0, 1.0), p(1.0, 1.0), p(1.0, 0.0)],
+            holes: vec![vec![p(0.4, 0.4), p(0.6, 0.4), p(0.6, 0.6), p(0.4, 0.6)]],
+        };
+        let rings = inside_left(&Geometry::Area(vec![poly]));
+        // Exterior now runs east along the bottom edge first (anticlockwise).
+        assert_eq!(rings[0][0], p(1.0, 0.0));
+        assert_eq!(rings[0][1], p(1.0, 1.0));
+        // Hole runs clockwise.
+        assert_eq!(rings[1][1], p(0.6, 0.6));
     }
 }
