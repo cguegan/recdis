@@ -26,7 +26,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Software GPU for headless rendering tests (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers
+        run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers gdal-bin
       - name: Format
         run: cargo fmt --all --check
       - name: Clippy
@@ -35,6 +35,9 @@ jobs:
         run: cargo test --workspace
       - name: Layer rules
         run: cargo xtask layers
+      - name: Compare the committed sample cell with GDAL (Linux)
+        if: runner.os == 'Linux'
+        run: cargo run -q -p recdis-tools -- gdal-compare crates/recdis-s57/tests/data
 
   deny:
     name: Licences and advisories

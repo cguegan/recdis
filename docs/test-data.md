@@ -17,6 +17,27 @@ Before any of this data is redistributed (for example in CI caches or release
 packages), check the publisher's licence terms. Open item for Phase 0: confirm
 the current editions and terms of S-64 and the Presentation Library.
 
+## Checking a region against GDAL
+
+The Phase 1 gate is that every cell of one NOAA region reads exactly as GDAL
+reads it. With GDAL installed (`ogrinfo` on the PATH), run:
+
+```sh
+cargo run --release -p recdis-tools -- gdal-compare testdata/enc/ENC_ROOT
+```
+
+It applies every cell's updates and compares each feature's record version,
+attributes and geometry (kind, parts, points, area) with `ogrinfo`. It exits
+with an error if anything differs; `--verbose` lists every difference. GDAL
+drops two things that Recdis keeps, and these are normalised before the
+comparison: unknown (empty) values, and empty positions in lists such as
+`NATQUA`. Cells cancelled by their producer are skipped, because Recdis
+refuses them and GDAL still reads them.
+
+Result on 2026-12-01, NOAA Florida state package with GDAL 3.8: 697 cells and
+398,964 features compared, no differences, 10 cancelled cells skipped. CI
+runs the same check on the committed sample cell.
+
 ## Long fuzz runs
 
 The Phase 1 exit test is a clean fuzz run of 2 hours on each target, the
