@@ -22,6 +22,9 @@ recdis-chart = { path = "../recdis-chart" }
 recdis-alerts = { path = "../recdis-alerts" }
 recdis-portrayal = { path = "../recdis-portrayal" }
 eframe = "0.37"
+rfd = "0.18"
+recdis-protection = { path = "../recdis-protection" }
+recdis-s63 = { path = "../recdis-s63" }
 recdis-model = { path = "../recdis-model" }
 
 [lints]

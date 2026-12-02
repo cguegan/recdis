@@ -25,8 +25,18 @@ Download unencrypted ENCs (for example a NOAA state package) and unzip them.
 Then run:
 
 ```sh
-cargo run --release -p recdis-app -- path/to/ENC_ROOT
+cargo run --release -p recdis-app
 ```
+
+The app opens its chart library. Use **Charts > Import exchange set** (or
+drop a folder on the window) to add ENCs: updates, new editions, re-issues
+and cancellations are applied as S-64 expects, and every refused file is
+listed with its reason. For encrypted ENCs (S-63), set the hardware
+identifier, install the IHO key (`IHO.CRT` or `IHO.PUB`) and the permits in
+**Charts > S-63 settings** first. The library lives in
+`~/Library/Application Support/Recdis/Charts` on macOS (set
+`RECDIS_LIBRARY` to use another folder). To view a folder of ENCs without
+importing it, give its path: `cargo run --release -p recdis-app -- path/to/ENC_ROOT`.
 
 Drag to pan, and use the scroll wheel or `+` and `-` to zoom. The status bar
 shows the cursor position and the display scale. On Linux the app needs the

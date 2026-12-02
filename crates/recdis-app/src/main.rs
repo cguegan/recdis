@@ -4,11 +4,14 @@
 //! position and the display scale. The portrayal is the plain Phase 1
 //! portrayal, not S-52: this build is not for navigation.
 //!
-//! Usage: `recdis [folder] [--centre LAT LON --scale N]`. The folder is an
+//! Usage: `recdis [folder] [--centre LAT LON --scale N]`. Without a folder
+//! the app shows its chart library (Charts > Import exchange set, S-63
+//! settings; see the `charts` module). A folder given is an
 //! exchange set (with `CATALOG.031`) or any tree of S-57 cells. Click the
 //! chart for the pick report: the features there, in words.
 
 mod chart_view;
+mod charts;
 mod format;
 
 use std::path::PathBuf;
@@ -16,6 +19,7 @@ use std::path::PathBuf;
 use eframe::egui;
 
 use chart_view::ChartView;
+use charts::{Charts, MenuAction};
 
 fn main() -> eframe::Result {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -57,38 +61,65 @@ fn main() -> eframe::Result {
 
 struct App {
     chart: ChartView,
-    folder_text: String,
+    charts: Charts,
+    /// Whether the chart shows the library (rather than a folder opened
+    /// directly), so it reopens when the library changes.
+    showing_library: bool,
 }
 
 impl App {
-    fn new(mut chart: ChartView, folder: Option<PathBuf>) -> Self {
-        let folder_text = folder
-            .as_ref()
-            .map(|f| f.display().to_string())
-            .unwrap_or_default();
+    fn new(chart: ChartView, folder: Option<PathBuf>) -> Self {
+        let mut app = Self {
+            chart,
+            charts: Charts::new(),
+            showing_library: false,
+        };
         if let Some(f) = folder {
-            chart.open(&f);
+            app.chart.open(&f);
+        } else if app.charts.has_cells() {
+            app.show_library();
+        } else {
+            // The library is empty: it shows as soon as charts are imported.
+            app.showing_library = true;
+            app.chart.set_message(
+                "The chart library is empty: Charts > Import exchange set, or drop a folder here.",
+            );
         }
-        Self { chart, folder_text }
+        app
+    }
+
+    fn show_library(&mut self) {
+        match self.charts.open_store() {
+            Ok((store, left_out)) => {
+                self.chart.show_store(store, left_out);
+                self.showing_library = true;
+            }
+            Err(e) => self.chart.set_message(e),
+        }
     }
 }
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        self.charts.take_dropped(&ctx);
         egui::Panel::top("toolbar").show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label("ENC folder");
-                let field = ui.add(
-                    egui::TextEdit::singleline(&mut self.folder_text)
-                        .desired_width(380.0)
-                        .hint_text("folder with CATALOG.031 or .000 cells"),
-                );
-                let enter = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                if ui.button("Open").clicked() || enter {
-                    self.chart.open(&PathBuf::from(self.folder_text.trim()));
+                match self.charts.menu_ui(ui) {
+                    MenuAction::None => {}
+                    MenuAction::ShowLibrary => self.show_library(),
+                    MenuAction::OpenFolder(f) => {
+                        self.chart.open(&f);
+                        self.showing_library = false;
+                    }
                 }
                 ui.separator();
                 self.chart.settings_ui(ui);
+            });
+        });
+        egui::Panel::bottom("status").show(ui, |ui| {
+            ui.horizontal(|ui| {
+                self.chart.status_ui(ui);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.colored_label(
                         egui::Color32::from_rgb(0xd0, 0x30, 0x30),
@@ -97,10 +128,11 @@ impl eframe::App for App {
                 });
             });
         });
-        egui::Panel::bottom("status").show(ui, |ui| {
-            self.chart.status_ui(ui);
-        });
         egui::CentralPanel::no_frame().show(ui, |ui| self.chart.show(ui));
-        self.chart.pick_ui(&ui.ctx().clone());
+        self.chart.pick_ui(&ctx);
+        self.charts.windows_ui(&ctx);
+        if self.charts.take_changed() && self.showing_library {
+            self.show_library();
+        }
     }
 }
