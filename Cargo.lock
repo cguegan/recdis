@@ -2756,8 +2756,8 @@ dependencies = [
  "recdis-chart",
  "recdis-model",
  "serde",
+ "skrifa",
  "toml",
- "ttf-parser",
 ]
 
 [[package]]

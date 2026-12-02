@@ -3,11 +3,15 @@
 //! symbol pipeline as everything else.
 //!
 //! The font is Ubuntu Light (Ubuntu Font Licence), the one egui already
-//! ships; outlines are lightly emboldened for legibility.
+//! ships, read with `skrifa`; outlines are lightly emboldened for
+//! legibility.
 
 use std::sync::OnceLock;
 
-use ttf_parser::{Face, OutlineBuilder};
+use skrifa::instance::{LocationRef, Size};
+use skrifa::metrics::{GlyphMetrics, Metrics};
+use skrifa::outline::{DrawSettings, OutlineGlyphCollection, OutlinePen};
+use skrifa::{FontRef, GlyphId, MetadataProvider};
 
 use crate::display::{Glyph, GlyphStroke};
 
@@ -18,11 +22,39 @@ const EMBOLDEN: f32 = 0.035;
 /// Segments per curve when flattening outlines.
 const CURVE_STEPS: usize = 4;
 
-fn face() -> &'static Face<'static> {
-    static FACE: OnceLock<Face<'static>> = OnceLock::new();
-    FACE.get_or_init(|| {
-        Face::parse(epaint_default_fonts::UBUNTU_LIGHT, 0)
-            .unwrap_or_else(|e| panic!("bundled font: {e}"))
+/// The bundled font, parsed once.
+struct Font {
+    font: FontRef<'static>,
+    outlines: OutlineGlyphCollection<'static>,
+    advances: GlyphMetrics<'static>,
+    metrics: Metrics,
+}
+
+impl Font {
+    fn glyph(&self, c: char) -> Option<GlyphId> {
+        self.font.charmap().map(c)
+    }
+
+    fn advance(&self, id: GlyphId) -> f32 {
+        self.advances.advance_width(id).unwrap_or(0.0)
+    }
+
+    fn units_per_em(&self) -> f32 {
+        f32::from(self.metrics.units_per_em.max(1))
+    }
+}
+
+fn face() -> &'static Font {
+    static FONT: OnceLock<Font> = OnceLock::new();
+    FONT.get_or_init(|| {
+        let font = FontRef::new(epaint_default_fonts::UBUNTU_LIGHT)
+            .unwrap_or_else(|e| panic!("bundled font: {e}"));
+        Font {
+            outlines: font.outline_glyphs(),
+            advances: font.glyph_metrics(Size::unscaled(), LocationRef::default()),
+            metrics: font.metrics(Size::unscaled(), LocationRef::default()),
+            font,
+        }
     })
 }
 
@@ -39,7 +71,7 @@ impl Rings {
     }
 }
 
-impl OutlineBuilder for Rings {
+impl OutlinePen for Rings {
     fn move_to(&mut self, x: f32, y: f32) {
         self.pos = [x, y];
         let p = self.pt(x, y);
@@ -142,7 +174,7 @@ fn embolden(ring: &[[f32; 2]], d: f32) -> Vec<[f32; 2]> {
 /// is the body size; `offset_mm` moves the text (x right, y up).
 pub fn layout(text: &str, size_mm: f32, h: HAlign, v: VAlign, offset_mm: [f32; 2]) -> Glyph {
     let f = face();
-    let scale = size_mm / f32::from(f.units_per_em());
+    let scale = size_mm / f.units_per_em();
     let mut b = Rings {
         rings: Vec::new(),
         pos: [0.0, 0.0],
@@ -150,14 +182,16 @@ pub fn layout(text: &str, size_mm: f32, h: HAlign, v: VAlign, offset_mm: [f32; 2
         dx: 0.0,
     };
     for c in text.chars() {
-        let Some(id) = f.glyph_index(c) else { continue };
-        f.outline_glyph(id, &mut b);
-        b.dx += f32::from(f.glyph_hor_advance(id).unwrap_or(0));
+        let Some(id) = f.glyph(c) else { continue };
+        if let Some(outline) = f.outlines.get(id) {
+            let settings = DrawSettings::unhinted(Size::unscaled(), LocationRef::default());
+            // A glyph that fails to draw is left out, not fatal.
+            let _ = outline.draw(settings, &mut b);
+        }
+        b.dx += f.advance(id);
     }
     let width = b.dx * scale;
-    let cap = f
-        .capital_height()
-        .map_or(0.7 * size_mm, |c| f32::from(c) * scale);
+    let cap = f.metrics.cap_height.map_or(0.7 * size_mm, |c| c * scale);
     let x = match h {
         HAlign::Centre => -width / 2.0,
         HAlign::Right => -width,
@@ -191,10 +225,10 @@ pub fn width(text: &str, size_mm: f32) -> f32 {
     let f = face();
     let units: f32 = text
         .chars()
-        .filter_map(|c| f.glyph_index(c))
-        .map(|id| f32::from(f.glyph_hor_advance(id).unwrap_or(0)))
+        .filter_map(|c| f.glyph(c))
+        .map(|id| f.advance(id))
         .sum();
-    units * size_mm / f32::from(f.units_per_em())
+    units * size_mm / f.units_per_em()
 }
 
 /// A sounding figure (after SNDFRM04 in spirit): whole metres, with the
