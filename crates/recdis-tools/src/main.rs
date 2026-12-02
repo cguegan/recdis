@@ -25,7 +25,9 @@
 //! `recdis-tools coverage <folder> [--prefix P]` counts the features
 //! that the open library's look-up tables do not cover (they fall back to
 //! the `######` entry and show a question mark), by class and primitive.
-//! `--prefix` keeps only cells whose names start with P.
+//! `--prefix` keeps only cells whose names start with P; `--list CLASS`
+//! also prints every point feature of a class with its position and
+//! attributes.
 //!
 //! `recdis-tools symbols --out FILE.png [--palette day|dusk|night]
 //! [--dpi D]` draws every symbol of the open library, with examples of the
@@ -50,7 +52,7 @@ fn usage() -> ExitCode {
     eprintln!(
         "       recdis-tools render <folder> --centre LAT LON --scale N --out FILE.png [--size WxH] [--palette day|dusk|night] [--safety M] [--category base|standard|other] [--plain] [--dpi D]"
     );
-    eprintln!("       recdis-tools coverage <folder> [--prefix US5]");
+    eprintln!("       recdis-tools coverage <folder> [--prefix US5] [--list CLASS]");
     eprintln!("       recdis-tools symbols --out FILE.png [--palette day|dusk|night] [--dpi D]");
     ExitCode::from(2)
 }
@@ -413,10 +415,12 @@ fn try_coverage(args: &[String]) -> Result<(), String> {
 
     let mut root = None;
     let mut prefix = String::new();
+    let mut list: Option<String> = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
             "--prefix" => prefix = it.next().cloned().ok_or("--prefix needs a value")?,
+            "--list" => list = Some(it.next().cloned().ok_or("--list needs a class")?),
             other if root.is_none() => root = Some(other.to_string()),
             other => return Err(format!("unknown option {other}")),
         }
@@ -431,6 +435,16 @@ fn try_coverage(args: &[String]) -> Result<(), String> {
         let cell = store.load(&c.name).map_err(|e| e.to_string())?;
         cells += 1;
         for f in &cell.features {
+            if list.as_deref() == Some(f.class.as_str())
+                && let recdis_model::geometry::Geometry::Point(p) = &f.geometry
+            {
+                let attrs: Vec<String> = f
+                    .attributes
+                    .iter()
+                    .map(|a| format!("{}={}", a.code, a.value))
+                    .collect();
+                println!("{} {:.6} {:.6} {}", c.name, p.lat, p.lon, attrs.join(" "));
+            }
             let Some(table) = Table::for_feature(f.primitive, &settings) else {
                 continue;
             };

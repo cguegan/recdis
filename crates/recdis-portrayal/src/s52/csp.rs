@@ -21,13 +21,29 @@ pub struct Output {
 }
 
 /// Values a procedure needs from the whole cell, worked out once.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct CellContext {
     /// The contour that stands for the mariner's safety contour: the
     /// shallowest depth contour in the cell at or deeper than the setting.
     /// `None` when the cell has none that deep.
     pub safety_contour: Option<f64>,
+    /// Positions of floating aids (buoys, light floats and light vessels),
+    /// so a topmark knows whether it sits on a buoy or a beacon.
+    pub floating: std::collections::HashSet<(i64, i64)>,
 }
+
+/// A position rounded to about a centimetre, to match features that share
+/// a node.
+fn key(p: recdis_model::geometry::LonLat) -> (i64, i64) {
+    #[allow(clippy::cast_possible_truncation)]
+    let r = |v: f64| (v * 1e7).round() as i64;
+    (r(p.lon), r(p.lat))
+}
+
+/// Classes of floating aids to navigation.
+const FLOATING: [&str; 9] = [
+    "BOYCAR", "BOYINB", "BOYISD", "BOYLAT", "BOYSAW", "BOYSPP", "BOYGEN", "LITFLT", "LITVES",
+];
 
 impl CellContext {
     /// Works out the context of a cell.
@@ -49,8 +65,18 @@ impl CellContext {
                 consider(v);
             }
         }
+        let floating = cell
+            .features
+            .iter()
+            .filter(|f| FLOATING.contains(&f.class.as_str()))
+            .filter_map(|f| match &f.geometry {
+                recdis_model::geometry::Geometry::Point(p) => Some(key(*p)),
+                _ => None,
+            })
+            .collect();
         Self {
             safety_contour: best,
+            floating,
         }
     }
 }
@@ -206,6 +232,24 @@ pub fn beacon(f: &Feature) -> Output {
     }
 }
 
+/// Topmarks (TOPMAR01, in spirit): the shape from TOPSHP in its first
+/// colour, on top of the buoy or beacon at the same position.
+pub fn topmark(f: &Feature, ctx: &CellContext) -> Output {
+    let shape = codes(f, "TOPSHP").first().copied().unwrap_or(0);
+    let colour = codes(f, "COLOUR").first().copied().unwrap_or(2);
+    let floating = match &f.geometry {
+        recdis_model::geometry::Geometry::Point(p) => ctx.floating.contains(&key(*p)),
+        _ => false,
+    };
+    Output {
+        instructions: vec![sy(
+            format!("R_TOP_{shape}_{colour}_{}", u8::from(floating)),
+            None,
+        )],
+        category: None,
+    }
+}
+
 /// A light description in the usual chart form, for example `Fl(2)R 10s`
 /// (after LITDSN01): character, group, colours, period.
 pub fn light_description(f: &Feature) -> String {
@@ -344,19 +388,40 @@ pub fn seabed_text(f: &Feature) -> Output {
     }
 }
 
-/// LIGHTS06, first part: a flare in the light's colour at 135 degrees and
-/// the light description. Not yet: sector lines and arcs.
+/// The sector of a sector light, when it has one: SECTR1 and SECTR2,
+/// bearings from seaward towards the light, clockwise.
+fn sector(f: &Feature) -> Option<(f64, f64)> {
+    let (a, b) = (num(f, "SECTR1")?, num(f, "SECTR2")?);
+    let span = (b - a).rem_euclid(360.0);
+    // A "sector" of nothing or of the whole circle is an all-round light.
+    (span > 0.05 && span < 359.95).then_some((a, b))
+}
+
+/// LIGHTS06, in part: an all-round light gets a flare in its colour at 135
+/// degrees; a sector light gets its two sector legs and an arc in its
+/// colour. Both get the light description.
 pub fn lights(f: &Feature) -> Output {
     let c = codes(f, "COLOUR");
-    let name = if c.contains(&3) {
-        "LIGHTS11"
+    let (flare, arc) = if c.contains(&3) {
+        ("LIGHTS11", "LITRD")
     } else if c.contains(&4) {
-        "LIGHTS12"
+        ("LIGHTS12", "LITGN")
     } else {
-        "LIGHTS13"
+        ("LIGHTS13", "LITYW")
     };
     let description = light_description(f);
-    let mut instructions = vec![sy(name, Some(135.0))];
+    let mut instructions = vec![match sector(f) {
+        #[allow(clippy::cast_possible_truncation)]
+        Some((a, b)) => sy(
+            format!(
+                "R_SEC_{}_{}_{arc}",
+                (a * 10.0).round() as i64,
+                (b * 10.0).round() as i64
+            ),
+            None,
+        ),
+        None => sy(flare, Some(135.0)),
+    }];
     if !description.trim().is_empty() {
         instructions.push(Instruction::Text {
             text: super::instruction::TextSource::Literal(description),
@@ -434,7 +499,15 @@ pub fn wrecks(f: &Feature, s: &MarinerSettings) -> Output {
 /// caller then draws the feature as unknown.
 pub fn run(name: &str, f: &Feature, s: &MarinerSettings, ctx: &CellContext) -> Option<Output> {
     if f.primitive != recdis_model::feature::Primitive::Point
-        && ["R_BUOY01", "R_BCN01", "LIGHTS06", "OBSTRN07", "WRECKS05"].contains(&name)
+        && [
+            "R_BUOY01",
+            "R_BCN01",
+            "LIGHTS06",
+            "OBSTRN07",
+            "WRECKS05",
+            "R_TOPMAR01",
+        ]
+        .contains(&name)
     {
         // Area and line dangers are drawn by their look-up entry's other
         // instructions until the full procedures are in.
@@ -447,6 +520,7 @@ pub fn run(name: &str, f: &Feature, s: &MarinerSettings, ctx: &CellContext) -> O
         "OBSTRN07" => obstrn(f, s),
         "WRECKS05" => wrecks(f, s),
         "R_SEABED" => seabed_text(f),
+        "R_TOPMAR01" => topmark(f, ctx),
         _ => match name.get(..6)? {
             "DEPARE" => depare(f, s),
             "DEPCNT" => depcnt(f, ctx),
@@ -563,6 +637,60 @@ mod tests {
     }
 
     #[test]
+    fn sector_lights_and_topmarks() {
+        use recdis_model::feature::{Attribute, AttributeValue, Primitive};
+        use recdis_model::geometry::{Geometry, LonLat};
+        let at = LonLat {
+            lon: -81.8,
+            lat: 24.5,
+        };
+        let feature = |class: &str, attrs: Vec<(&str, AttributeValue)>| Feature {
+            id: None,
+            class: class.into(),
+            primitive: Primitive::Point,
+            skin_of_earth: false,
+            attributes: attrs
+                .into_iter()
+                .map(|(c, v)| Attribute {
+                    code: c.into(),
+                    value: v,
+                })
+                .collect(),
+            geometry: Geometry::Point(at),
+            relations: Vec::new(),
+        };
+        let name = |o: &Output| match &o.instructions[0] {
+            Instruction::Symbol { name, .. } => name.clone(),
+            other => format!("{other:?}"),
+        };
+        let light = feature(
+            "LIGHTS",
+            vec![
+                ("COLOUR", AttributeValue::List(vec![Some(4)])),
+                ("SECTR1", AttributeValue::Real(212.0)),
+                ("SECTR2", AttributeValue::Real(159.0)),
+            ],
+        );
+        assert_eq!(name(&lights(&light)), "R_SEC_2120_1590_LITGN");
+        // A whole-circle "sector" is an all-round light with a flare.
+        let mut round = light.clone();
+        round.attributes[2].value = AttributeValue::Real(212.0);
+        assert_eq!(name(&lights(&round)), "LIGHTS12");
+        // A topmark on a buoy's position is a floating one.
+        let top = feature(
+            "TOPMAR",
+            vec![
+                ("TOPSHP", AttributeValue::Enumeration(4)),
+                ("COLOUR", AttributeValue::List(vec![Some(2)])),
+            ],
+        );
+        let mut ctx = CellContext::default();
+        assert_eq!(name(&topmark(&top, &ctx)), "R_TOP_4_2_0");
+        ctx.floating.insert(key(at));
+        assert_eq!(name(&topmark(&top, &ctx)), "R_TOP_4_2_1");
+    }
+
+    #[test]
     fn seabed_descriptions() {
         use recdis_model::feature::{Attribute, AttributeValue, Primitive};
         let f = Feature {
@@ -590,6 +718,7 @@ mod tests {
     fn safety_contour_choice() {
         let ctx = CellContext {
             safety_contour: Some(10.0),
+            ..CellContext::default()
         };
         let mut f = Feature {
             id: None,

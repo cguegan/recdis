@@ -1284,8 +1284,9 @@ category = "other"
 group = 31080
 draw = ""
 
-# Currents, zones, berths and signals. TOPMAR draws nothing: Recdis draws
-# topmarks with their buoy or beacon (to come).
+# Currents, zones, berths, signals and topmarks. Topmarks sit on their buoy
+# or beacon with paper-chart symbols; simplified symbols draw none, as their
+# buoy shapes already tell the mark.
 
 [[entry]]
 class = "EXEZNE"
@@ -1403,9 +1404,9 @@ draw = "SY(POSGEN04);TE('%4.0lf','ELEVAT',3,2,2,'15108',1,0,CHBLK,28)"
 class = "TOPMAR"
 table = "PAPER_CHART"
 priority = 8
-category = "other"
+category = "standard"
 group = 27025
-draw = ""
+draw = "CS(R_TOPMAR01)"
 
 [[entry]]
 class = "CGUSTA"
