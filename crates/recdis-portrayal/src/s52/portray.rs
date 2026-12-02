@@ -239,6 +239,26 @@ impl Painter<'_> {
                     }
                 }
             }
+            Instruction::Leg {
+                bearing_deg,
+                length_nm,
+            } => {
+                let Geometry::Point(p) = &f.geometry else {
+                    return;
+                };
+                let c = resolve(self.lib, "CHBLK", 0);
+                self.push(
+                    priority,
+                    Rank::Line,
+                    c,
+                    sc,
+                    Shape::Line {
+                        points: leg(*p, *bearing_deg, *length_nm),
+                        width_mm: LINE_UNIT_MM,
+                        dash: Some(Dash::DASHED),
+                    },
+                );
+            }
             Instruction::ComplexLine { name } => {
                 // Drawn with the simple lines its style is made of, then
                 // its symbol repeated along the line.
@@ -456,6 +476,25 @@ fn inside_left(f: &Feature) -> Vec<Vec<LonLat>> {
             .collect(),
         _ => Vec::new(),
     }
+}
+
+/// Points along a rhumb line from `from` on a true bearing for a distance
+/// in nautical miles: close enough to a great circle over a light's
+/// range. Several points, so the line stays straight on the chart.
+fn leg(from: LonLat, bearing_deg: f64, length_nm: f64) -> Vec<LonLat> {
+    let (sin, cos) = bearing_deg.to_radians().sin_cos();
+    let n = 8;
+    (0..=n)
+        .map(|i| {
+            let d = length_nm * f64::from(i) / f64::from(n) / 60.0;
+            let lat = from.lat + d * cos;
+            let k = from.lat.to_radians().cos().max(0.01);
+            LonLat {
+                lon: from.lon + d * sin / k,
+                lat,
+            }
+        })
+        .collect()
 }
 
 #[cfg(test)]

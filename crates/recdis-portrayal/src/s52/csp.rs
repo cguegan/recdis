@@ -38,6 +38,8 @@ pub struct CellContext {
     /// Lights by position, in cell order, so lights that share a position
     /// can stack their descriptions and widen their sector arcs.
     pub lights_at: std::collections::HashMap<(i64, i64), Vec<LightHere>>,
+    /// The mariner's choice of full-length light sector lines.
+    pub full_sectors: bool,
 }
 
 /// A position rounded to about a centimetre, to match features that share
@@ -97,6 +99,7 @@ impl CellContext {
             lights_at,
             floating: positions(&|c| FLOATING.contains(&c)),
             beacons: positions(&|c| c.starts_with("BCN")),
+            full_sectors: s.full_light_sectors,
         }
     }
 }
@@ -503,20 +506,33 @@ pub fn lights(f: &Feature, ctx: &CellContext) -> Output {
     } else {
         ("LIGHTS13", "LITYW")
     };
+    // Full-length sector lines run out to the light's nominal range on
+    // the ground; without a range the legs stay 25 mm on the screen.
+    let range = num(f, "VALNMR").filter(|r| *r > 0.0);
+    let full = ctx.full_sectors && range.is_some();
     let mut instructions = vec![match sector(f) {
         #[allow(clippy::cast_possible_truncation)]
         Some((a, b)) => sy(
             format!(
-                "R_SEC_{}_{}_{arc}_{}",
+                "R_SEC_{}_{}_{arc}_{}{}",
                 (a * 10.0).round() as i64,
                 (b * 10.0).round() as i64,
                 // 20 mm, then 25 mm and 30 mm for lights sharing the spot.
-                20 + 5 * index.min(2)
+                20 + 5 * index.min(2),
+                if full { "_N" } else { "" }
             ),
             None,
         ),
         None => sy(flare, Some(135.0)),
     }];
+    if let (Some((a, b)), true, Some(range)) = (sector(f), full, range) {
+        for limit in [a, b] {
+            instructions.push(Instruction::Leg {
+                bearing_deg: (limit + 180.0).rem_euclid(360.0),
+                length_nm: range,
+            });
+        }
+    }
     if !description.trim().is_empty() && !repeated {
         instructions.push(Instruction::Text {
             text: super::instruction::TextSource::Literal(description),
@@ -797,6 +813,33 @@ mod tests {
         other.id = Some(second);
         let out = lights(&other, &ctx);
         assert_eq!(name(&out), "R_SEC_2120_1590_LITGN_25");
+        // Full-length sectors: the symbol loses its legs, and two legs run
+        // out to the nominal range along the reversed limits.
+        let mut ranged = light.clone();
+        ranged.attributes.push(Attribute {
+            code: "VALNMR".into(),
+            value: AttributeValue::Real(9.0),
+        });
+        let full = CellContext {
+            full_sectors: true,
+            ..CellContext::default()
+        };
+        let out_full = lights(&ranged, &full);
+        assert_eq!(name(&out_full), "R_SEC_2120_1590_LITGN_20_N");
+        let legs: Vec<_> = out_full
+            .instructions
+            .iter()
+            .filter_map(|i| match i {
+                Instruction::Leg {
+                    bearing_deg,
+                    length_nm,
+                } => Some((bearing_deg.round(), *length_nm)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(legs, [(32.0, 9.0), (339.0, 9.0)]);
+        // Without a range the legs stay on the symbol.
+        assert_eq!(name(&lights(&light, &full)), "R_SEC_2120_1590_LITGN_20");
         match &out.instructions[1] {
             Instruction::Text { style, .. } => assert_eq!(style.y_offset, 1),
             o => panic!("{o:?}"),

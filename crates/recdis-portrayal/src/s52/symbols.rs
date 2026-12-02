@@ -169,7 +169,7 @@ fn dashed_leg(deg: f32, len: f32) -> Vec<GlyphStroke> {
     out
 }
 
-/// A sector light (`R_SEC_{from}_{to}_{token}[_{radius}]`, bearings in
+/// A sector light (`R_SEC_{from}_{to}_{token}[_{radius}[_N]]`, bearings in
 /// tenths of a degree from seaward, arc radius in mm, 20 by default): black dashed legs along the sector limits and an
 /// arc in the light's colour on a black edge, as LIGHTS06 draws them.
 fn sector(it: &mut std::str::Split<'_, char>) -> Option<Symbol> {
@@ -182,6 +182,8 @@ fn sector(it: &mut std::str::Split<'_, char>) -> Option<Symbol> {
         .next()
         .and_then(|r| r.parse::<u8>().ok())
         .map_or(SECTOR_ARC_MM, f32::from);
+    // `_N` at the end: no legs, the sector limits are drawn full length.
+    let legs = it.next() != Some("N");
     // The legs point from the light out to sea: the bearings reversed.
     let (from, to) = (a + 180.0, b + 180.0);
     let span = (to - from).rem_euclid(360.0);
@@ -191,8 +193,11 @@ fn sector(it: &mut std::str::Split<'_, char>) -> Option<Symbol> {
     let arc: Vec<[f32; 2]> = (0..=n)
         .map(|i| on_bearing(from + span * i as f32 / n as f32, radius))
         .collect();
-    let mut black = dashed_leg(from, SECTOR_LEG_MM);
-    black.extend(dashed_leg(to, SECTOR_LEG_MM));
+    let mut black = Vec::new();
+    if legs {
+        black.extend(dashed_leg(from, SECTOR_LEG_MM));
+        black.extend(dashed_leg(to, SECTOR_LEG_MM));
+    }
     black.push(GlyphStroke {
         points: arc.clone(),
         width_mm: 1.3,
@@ -571,6 +576,15 @@ mod tests {
                 .any(|p| (p[0] - south[0]).hypot(p[1] - south[1]) < 0.6)
         );
         assert!(arc.iter().all(|p| p[1] < SECTOR_ARC_MM * 0.95));
+    }
+
+    #[test]
+    fn full_length_sectors_drop_the_legs() {
+        let with = generated("R_SEC_2120_1590_LITGN_20").expect("sector");
+        let without = generated("R_SEC_2120_1590_LITGN_20_N").expect("sector");
+        // Only the arc's black edge is left.
+        assert!(with.parts[0].2.strokes.len() > 1);
+        assert_eq!(without.parts[0].2.strokes.len(), 1);
     }
 
     #[test]

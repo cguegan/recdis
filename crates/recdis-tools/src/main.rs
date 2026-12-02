@@ -15,7 +15,7 @@
 //!
 //! `recdis-tools render <folder> --centre LAT LON --scale N --out FILE.png
 //! [--size WxH] [--palette day|dusk|night] [--safety M]
-//! [--category base|standard|other] [--boundaries plain|symbolized] [--plain] [--dpi D]` draws the chart
+//! [--category base|standard|other] [--boundaries plain|symbolized] [--full-sectors] [--plain] [--dpi D]` draws the chart
 //! into a PNG without a window: S-52 portrayal with Recdis's open library,
 //! or the Phase 1 plain portrayal with `--plain`.
 //!
@@ -677,6 +677,7 @@ fn try_render(args: &[String]) -> Result<(), String> {
                     _ => return Err("boundaries is plain or symbolized".into()),
                 }
             }
+            "--full-sectors" => settings.full_light_sectors = true,
             "--plain" => plain = true,
             "--dpi" => dpi = num(it.next())?,
             other => return Err(format!("unknown option {other}")),
