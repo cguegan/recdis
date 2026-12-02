@@ -88,8 +88,9 @@ set). New objects (NEWOBJ) draw their own SYMINS symbology.
 
 `scripts/s64-encrypted.sh path/to/S-64_e3.0.2_ENC_Encrypted_TDS` runs each
 test in a fresh library with the S-63 test hardware identifier `12345`,
-installing every `PERMIT.TXT` before the cells beside or below it. Results
-on 2026-12-02 (S-63 signatures are not checked yet):
+installing every `PERMIT.TXT` before the cells beside or below it, and
+authenticating every cell with the scheme administrator's key (`IHO.PUB`
+from test 6a, or the one given as third argument). Results on 2026-12-02:
 
 | Test | Recdis |
 | --- | --- |
@@ -97,7 +98,11 @@ on 2026-12-02 (S-63 signatures are not checked yet):
 | 2b | a 7-character cell name: that permit refused as malformed; its cell refused for want of a permit |
 | 2c | a permit whose check value fails is refused |
 | 2d to 2g | permits installed; expired subscriptions reported as warnings, the cells stay usable |
-| 4a to 4f, 5a to 5f | every cell with a permit decrypts and loads (authentication still to do) |
+| 4a, 4f (DS2) | signed under a data server certificate from another authority (`UKHO.PUB`): every cell refused, the certificate is not signed by the IHO |
+| 4d (Expired) | signed under a certificate the IHO key does not vouch for: refused; 4d (Current) loads |
+| 4b, 4c, 4e, 4f (DS1) | signatures valid: cells load |
+| 5a to 5e | cells whose data server certificate or cell signature does not verify are refused (13 files); the rest load |
+| 5f | signatures valid: cells load |
 | 6a, 6e | cells decrypt and load |
 | 6b | no permit file: cells refused |
 | 6c | three cells do not open with their permit keys: refused |

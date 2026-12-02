@@ -4,13 +4,18 @@
 # exchange set is imported in path order (weekly sets in date order), so
 # permits install before the cells beside or below them.
 #
-#   scripts/s64-encrypted.sh <S-64_e3.0.2_ENC_Encrypted_TDS folder> [recdis-tools]
+#   scripts/s64-encrypted.sh <S-64_e3.0.2_ENC_Encrypted_TDS folder> [recdis-tools] [IHO.PUB]
+#
+# Cells are authenticated with the scheme administrator's public key: the
+# IHO.PUB given, or by default the one in test 6a (the key most tests use).
 #
 # The S-64 test permits are issued for the published S-63 test hardware
 # identifier 12345. The S-64 data is IHO copyright and is never committed.
 set -eu
 TDS=${1:?usage: s64-encrypted.sh <TDS folder> [recdis-tools]}
 TOOLS=${2:-target/release/recdis-tools}
+SA=${3:-$TDS/6 ENC Decryption/Test 6a/IHO.PUB}
+case $SA in /*) ;; *) SA=$PWD/$SA ;; esac
 LIB=$(mktemp -d)
 trap 'rm -rf "$LIB"' EXIT
 cd "$TDS"
@@ -28,5 +33,5 @@ for t in */Test*; do
     echo "   (no permits or exchange set: $(ls "$t" | tr '\n' ' '))"
     continue
   fi
-  "$TOOLS" --hw-id 12345 import "$LIB" "${sets[@]}" || true
+  "$TOOLS" --hw-id 12345 --sa-key "$SA" import "$LIB" "${sets[@]}" || true
 done

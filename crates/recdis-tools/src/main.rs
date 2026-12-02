@@ -35,7 +35,9 @@
 //! refused and why). Run it with the S-64 test data sets in their test
 //! order to check the S-64 loading tests.
 //!
-//! Commands that read cells take `--hw-id ID` to decrypt S-63 cells for
+//! Commands that read cells take `--sa-key IHO.PUB` to authenticate S-63
+//! cells on import with the scheme administrator's public key, and
+//! `--hw-id ID` to decrypt S-63 cells for
 //! that hardware identifier (the S-64 test data uses `12345`), and
 //! `--permits FILE` (repeatable) to install cell permit files. `import`
 //! also installs the `PERMIT.TXT` found at the top of each exchange set.
@@ -162,6 +164,7 @@ fn usage() -> ExitCode {
 struct Protection {
     hw_id: Option<String>,
     permits: Vec<String>,
+    sa_key: Option<String>,
 }
 
 static PROTECTION: std::sync::OnceLock<Protection> = std::sync::OnceLock::new();
@@ -179,11 +182,12 @@ fn take_protection(args: Vec<String>) -> Result<Vec<String>, String> {
         match a.as_str() {
             "--hw-id" => p.hw_id = Some(it.next().ok_or("--hw-id needs a value")?),
             "--permits" => p.permits.push(it.next().ok_or("--permits needs a file")?),
+            "--sa-key" => p.sa_key = Some(it.next().ok_or("--sa-key needs a file")?),
             _ => rest.push(a),
         }
     }
-    if !p.permits.is_empty() && p.hw_id.is_none() {
-        return Err("--permits needs --hw-id".into());
+    if (!p.permits.is_empty() || p.sa_key.is_some()) && p.hw_id.is_none() {
+        return Err("--permits and --sa-key need --hw-id".into());
     }
     let _ = PROTECTION.set(p);
     Ok(rest)
@@ -202,6 +206,14 @@ fn decryptor() -> Box<dyn recdis_protection::CellDecryptor> {
         std::process::exit(2);
     };
     let mut d = recdis_s63::S63Decryptor::new(hw);
+    if let Some(f) = &p.sa_key
+        && let Err(e) = std::fs::read_to_string(f)
+            .map_err(|e| e.to_string())
+            .and_then(|t| d.install_sa_key(&t).map_err(|e| e.to_string()))
+    {
+        eprintln!("{f}: {e}");
+        std::process::exit(2);
+    }
     for f in &p.permits {
         match std::fs::read_to_string(f)
             .map_err(|e| e.to_string())
