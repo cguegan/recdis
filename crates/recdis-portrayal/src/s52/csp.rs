@@ -164,24 +164,6 @@ pub fn depcnt(f: &Feature, ctx: &CellContext) -> Output {
     }
 }
 
-/// SOUNDG03, simplified until sounding figures are drawn: a symbol per
-/// sounding, `SOUNDS` when shallower than or at the safety depth (drawn
-/// prominent), `SOUNDG` otherwise.
-pub fn soundg(depth: f64, s: &MarinerSettings) -> Output {
-    let name = if depth <= s.safety_depth {
-        "SOUNDS"
-    } else {
-        "SOUNDG"
-    };
-    Output {
-        instructions: vec![Instruction::Symbol {
-            name: name.into(),
-            rotation: None,
-        }],
-        category: None,
-    }
-}
-
 fn sy(name: impl Into<String>, rotation: Option<f64>) -> Instruction {
     Instruction::Symbol {
         name: name.into(),
@@ -224,8 +206,72 @@ pub fn beacon(f: &Feature) -> Output {
     }
 }
 
-/// LIGHTS06, first part: a flare in the light's colour at 135 degrees.
-/// Not yet: sector lines and arcs, and the light description text.
+/// A light description in the usual chart form, for example `Fl(2)R 10s`
+/// (after LITDSN01): character, group, colours, period.
+pub fn light_description(f: &Feature) -> String {
+    let chr = match codes(f, "LITCHR").first() {
+        Some(1) => "F",
+        Some(2) => "Fl",
+        Some(3) => "LFl",
+        Some(4) => "Q",
+        Some(5) => "VQ",
+        Some(6) => "UQ",
+        Some(7) => "Iso",
+        Some(8) => "Oc",
+        Some(9) => "IQ",
+        Some(10) => "IVQ",
+        Some(11) => "IUQ",
+        Some(12) => "Mo",
+        Some(13) => "FFl",
+        Some(14) => "FlLFl",
+        Some(15) => "OcFl",
+        Some(16) => "FLFl",
+        Some(17) => "Al.Oc",
+        Some(18) => "Al.LFl",
+        Some(19) => "Al.Fl",
+        Some(20) => "Al.Gr",
+        Some(25) => "Q+LFl",
+        Some(26) => "VQ+LFl",
+        Some(27) => "UQ+LFl",
+        Some(28) => "Al",
+        Some(29) => "Al.FFl",
+        _ => "",
+    };
+    let group = f
+        .attribute("SIGGRP")
+        .map(ToString::to_string)
+        // A single flash or occultation is written without its group.
+        .filter(|g| !g.is_empty() && g != "()" && g != "(1)")
+        .unwrap_or_default();
+    let colours: String = codes(f, "COLOUR")
+        .iter()
+        .filter_map(|c| match c {
+            1 => Some("W"),
+            3 => Some("R"),
+            4 => Some("G"),
+            5 => Some("Bu"),
+            6 => Some("Y"),
+            9 => Some("Am"),
+            10 => Some("Vi"),
+            11 => Some("Or"),
+            _ => None,
+        })
+        .collect();
+    // "Fl(2)R 10s" with a group, "Fl G 4s" without.
+    let sep = if group.is_empty() && !colours.is_empty() {
+        " "
+    } else {
+        ""
+    };
+    let mut out = format!("{chr}{group}{sep}{colours}");
+    if let Some(p) = num(f, "SIGPER") {
+        out.push_str(&format!(" {p}s"));
+    }
+    out
+}
+
+/// LIGHTS06, first part: a flare in the light's colour at 135 degrees and
+/// the light description. Not yet: sector lines and arcs.
 pub fn lights(f: &Feature) -> Output {
     let c = codes(f, "COLOUR");
     let name = if c.contains(&3) {
@@ -235,8 +281,25 @@ pub fn lights(f: &Feature) -> Output {
     } else {
         "LIGHTS13"
     };
+    let description = light_description(f);
+    let mut instructions = vec![sy(name, Some(135.0))];
+    if !description.trim().is_empty() {
+        instructions.push(Instruction::Text {
+            text: super::instruction::TextSource::Literal(description),
+            style: super::instruction::TextStyle {
+                hjust: 3,
+                vjust: 2,
+                space: 2,
+                chars: "15110".into(),
+                x_offset: 2,
+                y_offset: 0,
+                colour: "CHBLK".into(),
+                group: 23,
+            },
+        });
+    }
     Output {
-        instructions: vec![sy(name, Some(135.0))],
+        instructions,
         category: None,
     }
 }
@@ -393,6 +456,35 @@ mod tests {
         );
         assert_eq!(name(&wrecks(&wreck(Some(25.0)), &s)), "WRECKS05");
         assert_eq!(name(&wrecks(&wreck(None), &s)), "WRECKS05");
+    }
+
+    #[test]
+    fn light_descriptions() {
+        use recdis_model::feature::{Attribute, AttributeValue, Primitive};
+        let attr = |code: &str, value| Attribute {
+            code: code.into(),
+            value,
+        };
+        let f = Feature {
+            id: None,
+            class: "LIGHTS".into(),
+            primitive: Primitive::Point,
+            skin_of_earth: false,
+            attributes: vec![
+                attr("LITCHR", AttributeValue::Enumeration(2)),
+                attr("SIGGRP", AttributeValue::Text("(2)".into())),
+                attr("COLOUR", AttributeValue::List(vec![Some(3)])),
+                attr("SIGPER", AttributeValue::Real(10.0)),
+            ],
+            geometry: recdis_model::geometry::Geometry::None,
+            relations: Vec::new(),
+        };
+        assert_eq!(light_description(&f), "Fl(2)R 10s");
+        let mut single = f.clone();
+        single.attributes[1] = attr("SIGGRP", AttributeValue::Text("(1)".into()));
+        single.attributes[2] = attr("COLOUR", AttributeValue::List(vec![Some(4)]));
+        single.attributes[3] = attr("SIGPER", AttributeValue::Real(4.0));
+        assert_eq!(light_description(&single), "Fl G 4s");
     }
 
     #[test]

@@ -49,7 +49,7 @@ table = "PLAIN_BOUNDARIES"
 priority = 3
 category = "other"
 group = 32010
-draw = "AC(CHBRN)"
+draw = "AC(CHBRN);TX(OBJNAM,1,2,3,'15110',0,0,CHBLK,26)"
 
 [[entry]]
 class = "RESARE"
@@ -114,6 +114,22 @@ priority = 4
 category = "other"
 group = 34050
 draw = "LS(DOTT,2,CHBLK)"
+
+[[entry]]
+class = "SEAARE"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 36020
+draw = "TX(OBJNAM,1,2,3,'15110',0,0,CHBLK,26)"
+
+[[entry]]
+class = "LNDRGN"
+table = "PLAIN_BOUNDARIES"
+priority = 3
+category = "other"
+group = 32050
+draw = "TX(OBJNAM,1,2,3,'15110',0,0,CHBLK,26)"
 
 # ---- Lines ----
 

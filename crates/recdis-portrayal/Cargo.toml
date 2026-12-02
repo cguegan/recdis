@@ -17,6 +17,8 @@ recdis-model = { path = "../recdis-model" }
 recdis-chart = { path = "../recdis-chart" }
 serde = { version = "1", features = ["derive"] }
 toml = "0.9"
+ttf-parser = "0.25"
+epaint_default_fonts = "0.37"
 
 [lints]
 workspace = true

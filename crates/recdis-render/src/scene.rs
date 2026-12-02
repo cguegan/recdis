@@ -45,6 +45,10 @@ pub struct Scene {
     pub indices: Vec<u32>,
     /// Background (no data) colour, linear RGBA.
     pub background: [f32; 4],
+    /// Where each draw item's vertices and indices start. An item's
+    /// indices only name its own vertices, so the scene can be cut at
+    /// these points into pieces that fit the GPU's buffer size.
+    pub starts: Vec<(u32, u32)>,
 }
 
 fn linear(c: Rgba) -> [f32; 4] {
@@ -111,6 +115,34 @@ fn glyph_mesh(g: &Glyph) -> GlyphMesh {
 }
 
 impl Scene {
+    /// Cuts the scene at item starts into pieces of at most `max_vertices`
+    /// vertices (a single larger item makes a piece of its own). Each
+    /// piece is its vertex range and index range.
+    pub fn pieces(
+        &self,
+        max_vertices: usize,
+    ) -> Vec<(std::ops::Range<usize>, std::ops::Range<usize>)> {
+        let mut out = Vec::new();
+        let (mut v0, mut i0) = (0usize, 0usize);
+        let ends = self
+            .starts
+            .iter()
+            .skip(1)
+            .map(|&(v, _)| v as usize)
+            .chain(std::iter::once(self.vertices.len()));
+        for (&(v, i), end) in self.starts.iter().zip(ends) {
+            let (v, i) = (v as usize, i as usize);
+            // Close the piece before an item that would overfill it.
+            if v > v0 && end - v0 > max_vertices {
+                out.push((v0..v, i0..i));
+                (v0, i0) = (v, i);
+            }
+        }
+        out.push((v0..self.vertices.len(), i0..self.indices.len()));
+        out.retain(|(_, ir)| !ir.is_empty());
+        out
+    }
+
     /// Tessellates a display list with a palette.
     pub fn build(list: &DisplayList, palette: Palette) -> Self {
         let mut origin = None;
@@ -124,7 +156,10 @@ impl Scene {
             .with_miter_limit(2.0)
             .with_tolerance(0.01);
         let mut meshes: HashMap<*const Glyph, (Arc<Glyph>, GlyphMesh)> = HashMap::new();
+        let mut starts = Vec::with_capacity(list.items.len());
         for item in &list.items {
+            #[allow(clippy::cast_possible_truncation)]
+            starts.push((buf.vertices.len() as u32, buf.indices.len() as u32));
             let colour = linear(palette.colour(item.colour));
             #[allow(clippy::cast_precision_loss)]
             let scamin = item.scamin.map_or(f32::MAX, |v| v as f32);
@@ -252,6 +287,7 @@ impl Scene {
             vertices: buf.vertices,
             indices: buf.indices,
             background: linear(palette.colour(ColourToken::NoData)),
+            starts,
         }
     }
 }
@@ -319,5 +355,26 @@ mod tests {
             .filter(|v| (v.half_width_mm - 1.0).abs() < 1e-6)
             .count();
         assert_eq!(dot, 17);
+        // Cut so that each piece holds one item at most: the square, the
+        // line and the dot each make a piece, and together they hold
+        // every vertex and index once.
+        let pieces = s.pieces(1);
+        assert_eq!(pieces.len(), 3);
+        assert_eq!(
+            pieces.iter().map(|(v, _)| v.len()).sum::<usize>(),
+            s.vertices.len()
+        );
+        assert_eq!(
+            pieces.iter().map(|(_, i)| i.len()).sum::<usize>(),
+            s.indices.len()
+        );
+        for (v, i) in &pieces {
+            assert!(
+                s.indices[i.clone()]
+                    .iter()
+                    .all(|&x| v.contains(&(x as usize)))
+            );
+        }
+        assert_eq!(s.pieces(usize::MAX).len(), 1);
     }
 }

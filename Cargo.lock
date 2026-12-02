@@ -2752,10 +2752,12 @@ dependencies = [
 name = "recdis-portrayal"
 version = "0.0.1"
 dependencies = [
+ "epaint_default_fonts",
  "recdis-chart",
  "recdis-model",
  "serde",
  "toml",
+ "ttf-parser",
 ]
 
 [[package]]
