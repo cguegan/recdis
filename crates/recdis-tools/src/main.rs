@@ -44,10 +44,15 @@
 //! also installs the `PERMIT.TXT` found at the top of each exchange set,
 //! and checks the `IHO.CRT` and `IHO.PUB` there against the installed key.
 //!
+//! `recdis-tools accuracy <file.txt>...` checks the rhumb line and geodesic
+//! calculations against the S-64 section 4.6 accuracy tests (see the
+//! `accuracy` module).
+//!
 //! `recdis-tools symbols --out FILE.png [--palette day|dusk|night]
 //! [--dpi D]` draws every symbol of the open library, with examples of the
 //! generated buoys and beacons, each labelled with its name.
 
+mod accuracy;
 mod gdal_compare;
 
 use std::collections::BTreeMap;
@@ -161,6 +166,7 @@ fn usage() -> ExitCode {
     eprintln!("       recdis-tools symbols --out FILE.png [--palette day|dusk|night] [--dpi D]");
     eprintln!("       recdis-tools pick <folder> --at LAT LON [--scale N] [--meta]");
     eprintln!("       recdis-tools import <library> <exchange-set>...");
+    eprintln!("       recdis-tools accuracy <S-64 4.6 accuracy file.txt>...");
     ExitCode::from(2)
 }
 
@@ -340,6 +346,9 @@ fn main() -> ExitCode {
     }
     if cmd == "import" {
         return import(rest);
+    }
+    if cmd == "accuracy" {
+        return accuracy::run(rest);
     }
     if cmd == "pick" {
         return match try_pick(rest) {

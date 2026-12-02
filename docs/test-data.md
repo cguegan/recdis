@@ -117,3 +117,22 @@ are checked against the installed key. Results on 2026-12-02:
 
 A supplier may move a cell to a new key with a new permit. Recdis keeps the
 older permits, so cells installed under an earlier key still open.
+
+## S-64 accuracy tests (section 4.6)
+
+`scripts/s64-accuracy.sh path/to/S-64_e3.0.2_ENC_Unencrypted_TDS` converts
+the two test documents to text (LibreOffice) and runs
+`recdis-tools accuracy`, which computes every published point with
+`recdis-route` and prints the largest difference per set. Results on
+2026-12-02:
+
+| Document | Sets with points | Largest difference |
+| --- | --- | --- |
+| Rhumb lines | 2, 3, 6, 7, 10, 11 (21 points each) | 0.116 m |
+| Geodesics | 2 to 4, 7, 8, 12 to 14 (21 points), circles 6, 11, 16 (25 points) | 0.218 m |
+
+The points are published to 0.0001' (0.19 m of latitude), so the
+differences are at the rounding of the published figures. Sets along a
+parallel, a meridian or the equator list no points; unit tests cover those
+cases (a rhumb line along a meridian equals the geodesic, along the equator
+it is a·Δλ).

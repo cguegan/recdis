@@ -1,3 +1,10 @@
-//! Route planning: waypoints, legs, RTZ exchange and route check.
+//! Route planning: waypoints, legs, distances and courses on WGS-84.
 //!
-//! Placeholder: see the roadmap for the phase that fills this crate.
+//! RTZ exchange and the route check against the chart come later in
+//! Phase 4.
+
+pub mod geodesy;
+pub mod route;
+
+pub use geodesy::{Inverse, LegKind, METRES_PER_NM};
+pub use route::{CrossTrack, Leg, Route, Waypoint};
