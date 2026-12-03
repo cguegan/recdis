@@ -45,6 +45,25 @@ hazards under the safety depth, unsurveyed areas, and areas with special
 conditions (restricted, caution, military, anchorage, traffic lanes, fish
 farms). Findings are listed and marked on the chart; click one to go to it.
 `--route FILE.rtz` opens a route at start-up.
+
+**Sensors** listens for NMEA 0183 on a UDP port or reads it from a TCP
+server (for example a Signal K server's NMEA 0183 output on port 10110).
+The own ship is drawn with its heading line, a six-minute course and speed
+vector and its past track, with AIS targets around it. **Monitor** in the
+route panel follows the route: active leg, cross-track distance against
+the limits, distance, bearing and time to the next waypoint and to the
+end, with the leg switching on arrival. The water ahead is checked against
+the charts every few seconds, and off track, waypoint approach, end of
+route, danger ahead and sensor faults (position lost, invalid fix,
+position jump, heading or depth lost, bad checksums) go to the alert list
+in the navigation panel, to silence and acknowledge. To try it with the
+simulator:
+
+```sh
+cargo run --release -p recdis-app -- --route crates/recdis-sim/scenarios/key-west-departure.rtz \
+    --monitor --udp 10110 --follow --safety 8 &
+cargo run --release -p recdis-sim -- crates/recdis-sim/scenarios/key-west.toml --udp 127.0.0.1:10110
+```
 To view a folder of ENCs without
 importing it, give its path: `cargo run --release -p recdis-app -- path/to/ENC_ROOT`.
 

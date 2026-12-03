@@ -91,6 +91,8 @@ pub struct RouteEditor {
     finding: Option<usize>,
     /// A position to centre the chart on.
     go_to: Option<LonLat>,
+    /// The mariner asked to monitor the route.
+    monitor_request: bool,
 }
 
 impl RouteEditor {
@@ -111,7 +113,18 @@ impl RouteEditor {
             checked: None,
             finding: None,
             go_to: None,
+            monitor_request: false,
         }
+    }
+
+    /// The route being planned.
+    pub fn route(&self) -> &Route {
+        &self.route
+    }
+
+    /// The route to monitor, once, when the mariner pressed Monitor.
+    pub fn take_monitor_request(&mut self) -> Option<Route> {
+        std::mem::take(&mut self.monitor_request).then(|| self.route.clone())
     }
 
     /// The "Route" menu.
@@ -542,6 +555,17 @@ impl RouteEditor {
             ui.toggle_value(&mut self.editing, "✏ Edit on chart");
             if ui.button("Reverse").clicked() {
                 reverse(&mut self.route);
+            }
+            if ui
+                .add_enabled(
+                    self.route.waypoints.len() > 1,
+                    egui::Button::new("▶ Monitor"),
+                )
+                .on_hover_text("Follow this route with the own ship")
+                .clicked()
+            {
+                self.monitor_request = true;
+                self.editing = false;
             }
             if ui
                 .add_enabled(

@@ -94,41 +94,43 @@ impl Route {
     /// cross-track distance from it, and whether that is inside the
     /// leg's limits. `None` for a route of fewer than two waypoints.
     pub fn cross_track(&self, pos: LonLat) -> Option<CrossTrack> {
-        let mut best: Option<(f64, CrossTrack)> = None;
-        for (i, w) in self.waypoints.windows(2).enumerate() {
-            let (a, b) = (&w[0], &w[1]);
-            let (along, dist) = nearest_on_leg(b.leg, a.pos, b.pos, pos);
-            if best.as_ref().is_some_and(|(d, _)| *d <= dist) {
-                continue;
-            }
-            // Port or starboard: the course to the position against the
-            // course of the leg at the point abeam.
-            let abeam = geodesy::along(b.leg, a.pos, b.pos, along);
-            let leg_course = geodesy::inverse(b.leg, abeam, b.pos).initial_course;
-            let leg_course = if geodesy::inverse(b.leg, abeam, b.pos).distance < 1.0 {
-                geodesy::inverse(b.leg, a.pos, b.pos).final_course
-            } else {
-                leg_course
-            };
-            let to_pos = geodesy::geodesic_inverse(abeam, pos).initial_course;
-            let starboard = (to_pos - leg_course).rem_euclid(360.0) < 180.0;
-            let xtd = if starboard { dist } else { -dist };
-            let inside = if starboard {
-                dist <= b.xtd_starboard
-            } else {
-                dist <= b.xtd_port
-            };
-            best = Some((
-                dist,
-                CrossTrack {
-                    leg: i,
-                    xtd,
-                    along,
-                    inside,
-                },
-            ));
-        }
-        best.map(|(_, c)| c)
+        (0..self.waypoints.len().saturating_sub(1))
+            .filter_map(|i| self.cross_track_on(i, pos).map(|c| (c.xtd.abs(), c)))
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, c)| c)
+    }
+
+    /// Where `pos` lies relative to one leg (0 for the leg from the
+    /// first waypoint to the second): the cross-track distance from its
+    /// nearest point, the distance along it, and whether that is inside
+    /// the leg's limits. `None` if there is no such leg.
+    pub fn cross_track_on(&self, leg: usize, pos: LonLat) -> Option<CrossTrack> {
+        let a = self.waypoints.get(leg)?;
+        let b = self.waypoints.get(leg + 1)?;
+        let (along, dist) = nearest_on_leg(b.leg, a.pos, b.pos, pos);
+        // Port or starboard: the course to the position against the
+        // course of the leg at the point abeam.
+        let abeam = geodesy::along(b.leg, a.pos, b.pos, along);
+        let rest = geodesy::inverse(b.leg, abeam, b.pos);
+        let leg_course = if rest.distance < 1.0 {
+            geodesy::inverse(b.leg, a.pos, b.pos).final_course
+        } else {
+            rest.initial_course
+        };
+        let to_pos = geodesy::geodesic_inverse(abeam, pos).initial_course;
+        let starboard = (to_pos - leg_course).rem_euclid(360.0) < 180.0;
+        let xtd = if starboard { dist } else { -dist };
+        let inside = if starboard {
+            dist <= b.xtd_starboard
+        } else {
+            dist <= b.xtd_port
+        };
+        Some(CrossTrack {
+            leg,
+            xtd,
+            along,
+            inside,
+        })
     }
 }
 
