@@ -158,6 +158,16 @@ impl ChartView {
         self.pick = None;
     }
 
+    /// The chart store on screen, if any.
+    pub fn store(&self) -> Option<Arc<ChartStore>> {
+        self.store.clone()
+    }
+
+    /// The safety contour and safety depth, metres.
+    pub fn safety(&self) -> (f64, f64) {
+        (self.settings.safety_contour, self.settings.safety_depth)
+    }
+
     /// Shows a message in the status bar.
     pub fn set_message(&mut self, message: impl Into<String>) {
         self.message = message.into();

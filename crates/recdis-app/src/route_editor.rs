@@ -7,12 +7,19 @@
 //! saves and opens routes as RTZ (IEC 61174). The route is drawn with its
 //! cross-track corridor; the cross-track distance of the pointer is shown
 //! in the panel.
+//!
+//! "Check route" checks every leg's corridor against the charts in a
+//! background thread (land, the safety contour, hazards, areas with
+//! special conditions) and lists what it finds; the findings are marked
+//! on the chart and a click on one goes to it.
 
 use std::path::PathBuf;
+use std::sync::mpsc::{self, Receiver};
 
 use eframe::egui;
 use recdis_model::LonLat;
 use recdis_render::View;
+use recdis_route::check::{self, CheckSettings, Finding, Severity};
 use recdis_route::geodesy::{self, LegKind};
 use recdis_route::{METRES_PER_NM, Route, Waypoint, rtz};
 
@@ -23,6 +30,25 @@ use crate::format;
 const HIT: f32 = 10.0;
 /// Planned route colour: S-52 PLRTE (orange-red) in the day palette.
 const ROUTE: egui::Color32 = egui::Color32::from_rgb(0xf0, 0x60, 0x20);
+/// Danger and caution colours of the check findings.
+const DANGER: egui::Color32 = egui::Color32::from_rgb(0xe0, 0x20, 0x20);
+const CAUTION: egui::Color32 = egui::Color32::from_rgb(0xe0, 0x90, 0x00);
+
+fn severity_colour(s: Severity) -> egui::Color32 {
+    match s {
+        Severity::Danger => DANGER,
+        Severity::Caution => CAUTION,
+    }
+}
+
+/// The result of a route check.
+struct Checked {
+    /// The route as it was checked.
+    route: Route,
+    settings: CheckSettings,
+    cells: usize,
+    findings: Vec<Finding>,
+}
 
 /// Maps between positions and screen points for one frame.
 #[derive(Clone, Copy)]
@@ -58,6 +84,13 @@ pub struct RouteEditor {
     message: String,
     /// The pointer's position relative to the route, for the panel.
     pointer: Option<LonLat>,
+    /// A check running in the background.
+    checking: Option<Receiver<Result<Checked, String>>>,
+    checked: Option<Checked>,
+    /// The finding selected in the list.
+    finding: Option<usize>,
+    /// A position to centre the chart on.
+    go_to: Option<LonLat>,
 }
 
 impl RouteEditor {
@@ -74,6 +107,10 @@ impl RouteEditor {
             file: None,
             message: String::new(),
             pointer: None,
+            checking: None,
+            checked: None,
+            finding: None,
+            go_to: None,
         }
     }
 
@@ -110,6 +147,12 @@ impl RouteEditor {
         else {
             return;
         };
+        self.open_path(&f);
+    }
+
+    /// Opens an RTZ route file.
+    pub fn open_path(&mut self, f: &std::path::Path) {
+        let f = f.to_path_buf();
         match std::fs::read_to_string(&f)
             .map_err(|e| e.to_string())
             .and_then(|t| rtz::read(&t).map_err(|e| e.to_string()))
@@ -172,6 +215,12 @@ impl RouteEditor {
     /// waypoint drag, and turns the pick report off while editing.
     pub fn before_chart(&mut self, ctx: &egui::Context, chart: &mut ChartView) {
         chart.pick_enabled = !self.editing;
+        if let Some(p) = self.go_to.take() {
+            let scale = chart
+                .frame()
+                .map_or(20_000.0, |(_, v)| v.scale.min(20_000.0));
+            chart.go_to(p, scale);
+        }
         let Some(s) = Self::screen(ctx, chart) else {
             return;
         };
@@ -321,20 +370,170 @@ impl RouteEditor {
                 ROUTE,
             );
         }
+        if let Some(c) = &self.checked {
+            for (i, f) in c.findings.iter().enumerate() {
+                let p = s.to_pos(f.pos);
+                let colour = severity_colour(f.severity);
+                let (r, w) = if self.finding == Some(i) {
+                    (13.0, 3.5)
+                } else {
+                    (8.0, 2.0)
+                };
+                painter.circle(
+                    p,
+                    r,
+                    colour.gamma_multiply(0.25),
+                    egui::Stroke::new(w, colour),
+                );
+                painter.text(
+                    p,
+                    egui::Align2::CENTER_CENTER,
+                    "!",
+                    egui::FontId::proportional(13.0),
+                    colour,
+                );
+            }
+        }
     }
 
     /// The route panel.
-    pub fn panel_ui(&mut self, ui: &mut egui::Ui) {
+    pub fn panel_ui(&mut self, ui: &mut egui::Ui, chart: &ChartView) {
+        self.poll_check(ui.ctx());
         if !self.open {
             return;
         }
         egui::Panel::right("route")
             .resizable(true)
             .default_size(430.0)
-            .show(ui, |ui| self.panel_contents(ui));
+            .show(ui, |ui| self.panel_contents(ui, chart));
     }
 
-    fn panel_contents(&mut self, ui: &mut egui::Ui) {
+    /// Starts checking the route against the charts on screen.
+    fn start_check(&mut self, chart: &ChartView) {
+        let Some(store) = chart.store() else {
+            self.message = "No charts to check the route against.".into();
+            return;
+        };
+        let (safety_contour, safety_depth) = chart.safety();
+        let settings = CheckSettings {
+            safety_contour,
+            safety_depth,
+        };
+        let route = self.route.clone();
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let result = (|| {
+                let bbox = route_bbox(&route).ok_or("The route has no legs.")?;
+                let cells = store
+                    .cells_in(bbox)
+                    .iter()
+                    .map(|c| store.load(&c.name).map_err(|e| e.to_string()))
+                    .collect::<Result<Vec<_>, _>>()?;
+                let refs: Vec<&recdis_model::Dataset> = cells.iter().map(AsRef::as_ref).collect();
+                let findings = check::check_route(&route, &refs, &settings);
+                Ok(Checked {
+                    route,
+                    settings,
+                    cells: cells.len(),
+                    findings,
+                })
+            })();
+            let _ = tx.send(result);
+        });
+        self.checking = Some(rx);
+        self.finding = None;
+    }
+
+    fn poll_check(&mut self, ctx: &egui::Context) {
+        let Some(rx) = &self.checking else { return };
+        match rx.try_recv() {
+            Ok(Ok(c)) => {
+                self.checked = Some(c);
+                self.checking = None;
+            }
+            Ok(Err(e)) => {
+                self.message = e;
+                self.checking = None;
+            }
+            Err(mpsc::TryRecvError::Empty) => ctx.request_repaint(),
+            Err(mpsc::TryRecvError::Disconnected) => self.checking = None,
+        }
+    }
+
+    fn check_ui(&mut self, ui: &mut egui::Ui, chart: &ChartView) {
+        ui.horizontal(|ui| {
+            let can = self.route.waypoints.len() > 1 && self.checking.is_none();
+            if ui
+                .add_enabled(can, egui::Button::new("Check route"))
+                .clicked()
+            {
+                self.start_check(chart);
+            }
+            if self.checking.is_some() {
+                ui.spinner();
+                ui.label("Checking…");
+            }
+        });
+        let Some(c) = &self.checked else { return };
+        let dangers = c
+            .findings
+            .iter()
+            .filter(|f| f.severity == Severity::Danger)
+            .count();
+        let cautions = c.findings.len() - dangers;
+        let summary = format!(
+            "Safety contour {} m, safety depth {} m, {} cells: {dangers} danger(s), {cautions} caution(s)",
+            c.settings.safety_contour, c.settings.safety_depth, c.cells
+        );
+        if c.findings.is_empty() {
+            ui.colored_label(
+                egui::Color32::from_rgb(0x20, 0x90, 0x40),
+                format!("✔ {summary}"),
+            );
+        } else {
+            ui.colored_label(if dangers > 0 { DANGER } else { CAUTION }, summary);
+        }
+        let (contour, depth) = chart.safety();
+        if c.route != self.route
+            || c.settings.safety_contour != contour
+            || c.settings.safety_depth != depth
+        {
+            ui.small("The route or the safety settings changed since the check: check again.");
+        }
+        let mut clicked = None;
+        egui::ScrollArea::vertical()
+            .id_salt("findings")
+            .max_height(180.0)
+            .show(ui, |ui| {
+                for (i, f) in c.findings.iter().enumerate() {
+                    let at = if f.to - f.along < 1.0 {
+                        format!("at {:.2} NM", f.along / METRES_PER_NM)
+                    } else {
+                        format!(
+                            "{:.2}–{:.2} NM",
+                            f.along / METRES_PER_NM,
+                            f.to / METRES_PER_NM
+                        )
+                    };
+                    let text = egui::RichText::new(format!(
+                        "Leg {} {at}: {}  ({})",
+                        f.leg + 1,
+                        f.what,
+                        f.cell
+                    ))
+                    .color(severity_colour(f.severity));
+                    if ui.selectable_label(self.finding == Some(i), text).clicked() {
+                        clicked = Some((i, f.pos));
+                    }
+                }
+            });
+        if let Some((i, p)) = clicked {
+            self.finding = Some(i);
+            self.go_to = Some(p);
+        }
+    }
+
+    fn panel_contents(&mut self, ui: &mut egui::Ui, chart: &ChartView) {
         ui.horizontal(|ui| {
             ui.heading("Route");
             ui.text_edit_singleline(&mut self.route.name);
@@ -382,76 +581,114 @@ impl RouteEditor {
             ui.small(&self.message);
         }
         ui.separator();
-        egui::ScrollArea::vertical().show(ui, |ui| {
-            egui::Grid::new("waypoints")
-                .striped(true)
-                .num_columns(7)
-                .show(ui, |ui| {
-                    for h in [
-                        "",
-                        "Name",
-                        "Position",
-                        "Leg",
-                        "Course",
-                        "Dist NM",
-                        "XTD P/S NM",
-                    ] {
-                        ui.strong(h);
-                    }
-                    ui.end_row();
-                    let n = self.route.waypoints.len();
-                    for i in 0..n {
-                        let selected = self.selected == Some(i);
-                        if ui
-                            .selectable_label(selected, format!("{}", i + 1))
-                            .clicked()
-                        {
-                            self.selected = Some(i);
-                        }
-                        let w = &mut self.route.waypoints[i];
-                        ui.add_sized([72.0, 18.0], egui::TextEdit::singleline(&mut w.name));
-                        ui.monospace(format!(
-                            "{}\n{}",
-                            format::lat(w.pos.lat),
-                            format::lon(w.pos.lon)
-                        ));
-                        if i == 0 {
-                            ui.label("");
-                            ui.label("");
-                            ui.label("");
-                            ui.label("");
-                        } else {
-                            egui::ComboBox::from_id_salt(("leg", i))
-                                .width(60.0)
-                                .selected_text(match w.leg {
-                                    LegKind::Rhumb => "RL",
-                                    LegKind::Geodesic => "GC",
-                                })
-                                .show_ui(ui, |ui| {
-                                    ui.selectable_value(
-                                        &mut w.leg,
-                                        LegKind::Rhumb,
-                                        "RL rhumb line",
-                                    );
-                                    ui.selectable_value(
-                                        &mut w.leg,
-                                        LegKind::Geodesic,
-                                        "GC great circle",
-                                    );
-                                });
-                            let l = &legs[i - 1];
-                            ui.monospace(format!("{:05.1}°", l.inverse.initial_course));
-                            ui.monospace(format!("{:.2}", l.inverse.distance / METRES_PER_NM));
-                            ui.horizontal(|ui| {
-                                nm_value(ui, &mut w.xtd_port);
-                                nm_value(ui, &mut w.xtd_starboard);
-                            });
+        self.check_ui(ui, chart);
+        ui.separator();
+        egui::ScrollArea::vertical()
+            .id_salt("waypoints")
+            .show(ui, |ui| {
+                egui::Grid::new("waypoints")
+                    .striped(true)
+                    .num_columns(7)
+                    .show(ui, |ui| {
+                        for h in [
+                            "",
+                            "Name",
+                            "Position",
+                            "Leg",
+                            "Course",
+                            "Dist NM",
+                            "XTD P/S NM",
+                        ] {
+                            ui.strong(h);
                         }
                         ui.end_row();
-                    }
-                });
-        });
+                        let n = self.route.waypoints.len();
+                        for i in 0..n {
+                            let selected = self.selected == Some(i);
+                            if ui
+                                .selectable_label(selected, format!("{}", i + 1))
+                                .clicked()
+                            {
+                                self.selected = Some(i);
+                            }
+                            let w = &mut self.route.waypoints[i];
+                            ui.add_sized([72.0, 18.0], egui::TextEdit::singleline(&mut w.name));
+                            ui.monospace(format!(
+                                "{}\n{}",
+                                format::lat(w.pos.lat),
+                                format::lon(w.pos.lon)
+                            ));
+                            if i == 0 {
+                                ui.label("");
+                                ui.label("");
+                                ui.label("");
+                                ui.label("");
+                            } else {
+                                egui::ComboBox::from_id_salt(("leg", i))
+                                    .width(60.0)
+                                    .selected_text(match w.leg {
+                                        LegKind::Rhumb => "RL",
+                                        LegKind::Geodesic => "GC",
+                                    })
+                                    .show_ui(ui, |ui| {
+                                        ui.selectable_value(
+                                            &mut w.leg,
+                                            LegKind::Rhumb,
+                                            "RL rhumb line",
+                                        );
+                                        ui.selectable_value(
+                                            &mut w.leg,
+                                            LegKind::Geodesic,
+                                            "GC great circle",
+                                        );
+                                    });
+                                let l = &legs[i - 1];
+                                ui.monospace(format!("{:05.1}°", l.inverse.initial_course));
+                                ui.monospace(format!("{:.2}", l.inverse.distance / METRES_PER_NM));
+                                ui.horizontal(|ui| {
+                                    nm_value(ui, &mut w.xtd_port);
+                                    nm_value(ui, &mut w.xtd_starboard);
+                                });
+                            }
+                            ui.end_row();
+                        }
+                    });
+            });
     }
+}
+
+/// The area a route's corridors may reach: the waypoints' box widened by
+/// the widest cross-track limit. `None` for fewer than two waypoints.
+fn route_bbox(route: &Route) -> Option<recdis_model::geometry::BBox> {
+    if route.waypoints.len() < 2 {
+        return None;
+    }
+    let mut b = recdis_model::geometry::BBox::of_points(route.waypoints.iter().map(|w| &w.pos))?;
+    let widest = route
+        .waypoints
+        .iter()
+        .map(|w| w.xtd_port.max(w.xtd_starboard))
+        .fold(0.0, f64::max);
+    // Degrees of latitude, and of longitude at the box's highest latitude;
+    // great circle legs may also bow out of the box.
+    let dlat = widest / 111_000.0 + 0.01;
+    let coslat = b
+        .south
+        .abs()
+        .max(b.north.abs())
+        .to_radians()
+        .cos()
+        .max(0.05);
+    let bow = if route.waypoints.iter().any(|w| w.leg == LegKind::Geodesic) {
+        (b.east - b.west).max(b.north - b.south) * 0.1
+    } else {
+        0.0
+    };
+    b.south = (b.south - dlat - bow).max(-90.0);
+    b.north = (b.north + dlat + bow).min(90.0);
+    b.west -= dlat / coslat + bow;
+    b.east += dlat / coslat + bow;
+    Some(b)
 }
 
 /// A cross-track limit, never drawn narrower than 1 m.

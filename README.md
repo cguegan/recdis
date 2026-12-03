@@ -39,12 +39,21 @@ identifier, install the IHO key (`IHO.CRT` or `IHO.PUB`) and the permits in
 the chart: click to add waypoints, drag to move them, right-click to delete;
 the route panel sets each leg (rhumb line or great circle, cross-track
 limits) and **Route > Save RTZ** exchanges it with other systems (IEC 61174).
+**Check route** in the route panel checks every leg's corridor against the
+charts: land, water shallower than the safety contour, soundings and
+hazards under the safety depth, unsurveyed areas, and areas with special
+conditions (restricted, caution, military, anchorage, traffic lanes, fish
+farms). Findings are listed and marked on the chart; click one to go to it.
+`--route FILE.rtz` opens a route at start-up.
 To view a folder of ENCs without
 importing it, give its path: `cargo run --release -p recdis-app -- path/to/ENC_ROOT`.
 
 Drag to pan, and use the scroll wheel or `+` and `-` to zoom. The status bar
 shows the cursor position and the display scale. On Linux the app needs the
 usual desktop libraries (`libxkbcommon-x11` on X11).
+
+From the command line, `recdis-tools route-check path/to/ENC_ROOT route.rtz
+--safety 5` prints the same check.
 
 You can also render a chart to a PNG without a window:
 
