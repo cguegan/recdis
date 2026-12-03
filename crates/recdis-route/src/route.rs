@@ -137,7 +137,7 @@ impl Route {
 /// point running along the leg has a single minimum on any leg shorter
 /// than half the earth, so a golden-section search finds it; 80 steps
 /// bring the interval below a micrometre on the longest leg.
-fn nearest_on_leg(kind: LegKind, a: LonLat, b: LonLat, pos: LonLat) -> (f64, f64) {
+pub(crate) fn nearest_on_leg(kind: LegKind, a: LonLat, b: LonLat, pos: LonLat) -> (f64, f64) {
     let inv = geodesy::inverse(kind, a, b);
     let course = inv.initial_course;
     let point = |s: f64| match kind {

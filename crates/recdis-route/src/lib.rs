@@ -3,6 +3,7 @@
 //!
 //! The route check against the chart comes later in Phase 4.
 
+pub mod check;
 pub mod geodesy;
 pub mod route;
 pub mod rtz;

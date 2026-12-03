@@ -4,7 +4,7 @@
 //! position and the display scale. The portrayal is the plain Phase 1
 //! portrayal, not S-52: this build is not for navigation.
 //!
-//! Usage: `recdis [folder] [--centre LAT LON --scale N]`. Without a folder
+//! Usage: `recdis [folder] [--centre LAT LON --scale N] [--route FILE.rtz]`. Without a folder
 //! the app shows its chart library (Charts > Import exchange set, S-63
 //! settings; see the `charts` module). A folder given is an
 //! exchange set (with `CATALOG.031`) or any tree of S-57 cells. Click the
@@ -39,6 +39,11 @@ fn main() -> eframe::Result {
         (Some(lat), Some(lon), Some(scale)) => Some((recdis_model::LonLat { lon, lat }, scale)),
         _ => None,
     };
+    let route = args
+        .iter()
+        .position(|a| a == "--route")
+        .and_then(|i| args.get(i + 1))
+        .map(PathBuf::from);
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Recdis")
@@ -53,6 +58,9 @@ fn main() -> eframe::Result {
         Box::new(move |cc| {
             let view = ChartView::new(cc).ok_or("Recdis needs the wgpu renderer")?;
             let mut app = App::new(view, folder);
+            if let Some(r) = &route {
+                app.route.open_path(r);
+            }
             if let Some((centre, scale)) = start {
                 app.chart.go_to(centre, scale);
             }
@@ -133,7 +141,7 @@ impl eframe::App for App {
                 });
             });
         });
-        self.route.panel_ui(ui);
+        self.route.panel_ui(ui, &self.chart);
         self.route.before_chart(&ctx, &mut self.chart);
         egui::CentralPanel::no_frame().show(ui, |ui| {
             let response = self.chart.show(ui);

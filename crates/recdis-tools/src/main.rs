@@ -52,12 +52,17 @@
 //! calculations against the S-64 section 4.6 accuracy tests (see the
 //! `accuracy` module).
 //!
+//! `recdis-tools route-check <folder> <route.rtz> [--safety M]
+//! [--safety-depth M]` checks a route against the charts and lists the
+//! dangers and cautions along each leg (see the `route_check` module).
+//!
 //! `recdis-tools symbols --out FILE.png [--palette day|dusk|night]
 //! [--dpi D]` draws every symbol of the open library, with examples of the
 //! generated buoys and beacons, each labelled with its name.
 
 mod accuracy;
 mod gdal_compare;
+mod route_check;
 mod s63_test_set;
 
 use std::collections::BTreeMap;
@@ -358,6 +363,9 @@ fn main() -> ExitCode {
     }
     if cmd == "accuracy" {
         return accuracy::run(rest);
+    }
+    if cmd == "route-check" {
+        return route_check::run(rest);
     }
     if cmd == "pick" {
         return match try_pick(rest) {
