@@ -12,6 +12,7 @@
 //! - [`portray`] puts it together into a display list.
 
 pub mod csp;
+mod declutter;
 pub mod instruction;
 pub mod library;
 pub mod lookup;

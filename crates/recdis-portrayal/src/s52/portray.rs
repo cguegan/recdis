@@ -84,7 +84,8 @@ fn symbol_dot(name: &str) -> (&'static str, f32) {
 
 struct Painter<'a> {
     lib: &'a Library,
-    items: Vec<(u8, Rank, DrawItem)>,
+    /// Items with their priority, rank and whether they are text.
+    items: Vec<(u8, Rank, DrawItem, bool)>,
     /// Symbols built for this display list, shared by every use.
     built: HashMap<String, Option<Arc<Symbol>>>,
     /// Draw text.
@@ -154,6 +155,9 @@ impl Painter<'_> {
                 glyph,
             },
         );
+        if let Some(last) = self.items.last_mut() {
+            last.3 = true;
+        }
     }
 
     fn symbol(&mut self, name: &str) -> Option<Arc<Symbol>> {
@@ -180,6 +184,7 @@ impl Painter<'_> {
                 scamin,
                 shape,
             },
+            false,
         ));
     }
 
@@ -370,6 +375,7 @@ impl Painter<'_> {
 /// the coarser ones before it.
 pub fn portray(cells: &[&Dataset], lib: &Library, s: &MarinerSettings) -> DisplayList {
     let mut out = Vec::new();
+    let mut labels = Vec::new();
     for cell in cells {
         let ctx = CellContext::new(cell, s);
         let mut p = Painter {
@@ -433,9 +439,15 @@ pub fn portray(cells: &[&Dataset], lib: &Library, s: &MarinerSettings) -> Displa
                 p.draw(f, entry.priority, i, sc);
             }
         }
-        p.items.sort_by_key(|(pr, rank, _)| (*pr, *rank));
-        out.extend(p.items.into_iter().map(|(_, _, i)| i));
+        p.items.sort_by_key(|(pr, rank, _, _)| (*pr, *rank));
+        for (pr, _, item, label) in p.items {
+            if label {
+                labels.push((out.len(), pr));
+            }
+            out.push(item);
+        }
     }
+    super::declutter::declutter(&mut out, &labels);
     DisplayList { items: out }
 }
 
