@@ -13,6 +13,7 @@
 mod chart_view;
 mod charts;
 mod format;
+mod route_editor;
 
 use std::path::PathBuf;
 
@@ -20,6 +21,7 @@ use eframe::egui;
 
 use chart_view::ChartView;
 use charts::{Charts, MenuAction};
+use route_editor::RouteEditor;
 
 fn main() -> eframe::Result {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -62,6 +64,7 @@ fn main() -> eframe::Result {
 struct App {
     chart: ChartView,
     charts: Charts,
+    route: RouteEditor,
     /// Whether the chart shows the library (rather than a folder opened
     /// directly), so it reopens when the library changes.
     showing_library: bool,
@@ -72,6 +75,7 @@ impl App {
         let mut app = Self {
             chart,
             charts: Charts::new(),
+            route: RouteEditor::new(),
             showing_library: false,
         };
         if let Some(f) = folder {
@@ -113,6 +117,7 @@ impl eframe::App for App {
                         self.showing_library = false;
                     }
                 }
+                self.route.menu_ui(ui);
                 ui.separator();
                 self.chart.settings_ui(ui);
             });
@@ -128,7 +133,12 @@ impl eframe::App for App {
                 });
             });
         });
-        egui::CentralPanel::no_frame().show(ui, |ui| self.chart.show(ui));
+        self.route.panel_ui(ui);
+        self.route.before_chart(&ctx, &mut self.chart);
+        egui::CentralPanel::no_frame().show(ui, |ui| {
+            let response = self.chart.show(ui);
+            self.route.after_chart(ui, &self.chart, &response);
+        });
         self.chart.pick_ui(&ctx);
         self.charts.windows_ui(&ctx);
         if self.charts.take_changed() && self.showing_library {
