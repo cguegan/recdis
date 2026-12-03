@@ -35,7 +35,11 @@ listed with its reason. For encrypted ENCs (S-63), set the hardware
 identifier, install the IHO key (`IHO.CRT` or `IHO.PUB`) and the permits in
 **Charts > S-63 settings** first. The library lives in
 `~/Library/Application Support/Recdis/Charts` on macOS (set
-`RECDIS_LIBRARY` to use another folder). To view a folder of ENCs without
+`RECDIS_LIBRARY` to use another folder). **Route > New route** plans a route on
+the chart: click to add waypoints, drag to move them, right-click to delete;
+the route panel sets each leg (rhumb line or great circle, cross-track
+limits) and **Route > Save RTZ** exchanges it with other systems (IEC 61174).
+To view a folder of ENCs without
 importing it, give its path: `cargo run --release -p recdis-app -- path/to/ENC_ROOT`.
 
 Drag to pan, and use the scroll wheel or `+` and `-` to zoom. The status bar

@@ -23,6 +23,7 @@ recdis-sensors = { path = "../recdis-sensors" }
 png = "0.18"
 recdis-render = { path = "../recdis-render" }
 recdis-route = { path = "../recdis-route" }
+crc32fast = "1"
 
 [lints]
 workspace = true

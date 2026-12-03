@@ -79,6 +79,12 @@ pub struct ChartView {
     pick: Option<PickReport>,
     finer_available: bool,
     message: String,
+    /// Whether a click opens the pick report (off while editing a route).
+    pub pick_enabled: bool,
+    /// Whether dragging pans the chart (off while dragging a waypoint).
+    pub pan_enabled: bool,
+    /// The chart's rectangle on the last frame.
+    last_rect: Option<egui::Rect>,
 }
 
 impl ChartView {
@@ -111,6 +117,9 @@ impl ChartView {
             pick: None,
             finer_available: false,
             message: "Open a folder of ENCs.".into(),
+            pick_enabled: true,
+            pan_enabled: true,
+            last_rect: None,
         })
     }
 
@@ -243,7 +252,7 @@ impl ChartView {
         if let Some(b) = self.fit.take() {
             *view = View::fit(b, view.width_px, view.height_px, view.px_per_mm);
         }
-        if response.dragged() {
+        if response.dragged() && self.pan_enabled {
             let d = response.drag_delta();
             view.pan_px(f64::from(d.x) * ppp, f64::from(d.y) * ppp);
         }
@@ -262,7 +271,7 @@ impl ChartView {
             }
             let at = view.to_lonlat(x, y);
             self.cursor = Some(at);
-            if response.clicked() {
+            if response.clicked() && self.pick_enabled {
                 let mut report = pick_report(&self.cells, at, PICK_MM * view.scale / 1000.0);
                 let left = pos.x > rect.center().x;
                 report.place = Some(if left {
@@ -340,9 +349,17 @@ impl ChartView {
         });
     }
 
-    /// Draws the chart into the remaining space.
-    pub fn show(&mut self, ui: &mut egui::Ui) {
+    /// The chart's screen rectangle and view on the last frame, to place
+    /// overlays and read positions under the pointer.
+    pub fn frame(&self) -> Option<(egui::Rect, View)> {
+        Some((self.last_rect?, self.view?))
+    }
+
+    /// Draws the chart into the remaining space. Returns the chart's
+    /// response, for overlays that take clicks.
+    pub fn show(&mut self, ui: &mut egui::Ui) -> egui::Response {
         let rect = ui.available_rect_before_wrap();
+        self.last_rect = Some(rect);
         let response = ui.allocate_rect(rect, egui::Sense::click_and_drag());
         self.handle_input(ui, rect, &response);
         self.update_scene(ui.ctx());
@@ -376,6 +393,7 @@ impl ChartView {
                 }
             }
         }
+        response
     }
 }
 

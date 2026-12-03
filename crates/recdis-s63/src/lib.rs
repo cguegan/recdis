@@ -19,6 +19,7 @@
 use std::collections::HashMap;
 
 pub mod certificate;
+pub mod producer;
 pub mod signature;
 
 pub use certificate::SaCertificate;

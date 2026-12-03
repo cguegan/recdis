@@ -44,6 +44,10 @@
 //! also installs the `PERMIT.TXT` found at the top of each exchange set,
 //! and checks the `IHO.CRT` and `IHO.PUB` there against the installed key.
 //!
+//! `recdis-tools --hw-id ID s63-test-set <ENC folder> <out>` encrypts
+//! unencrypted cells into an S-63 test exchange set with a permit file for
+//! that hardware identifier (see the `s63_test_set` module).
+//!
 //! `recdis-tools accuracy <file.txt>...` checks the rhumb line and geodesic
 //! calculations against the S-64 section 4.6 accuracy tests (see the
 //! `accuracy` module).
@@ -54,6 +58,7 @@
 
 mod accuracy;
 mod gdal_compare;
+mod s63_test_set;
 
 use std::collections::BTreeMap;
 use std::process::ExitCode;
@@ -166,6 +171,7 @@ fn usage() -> ExitCode {
     eprintln!("       recdis-tools symbols --out FILE.png [--palette day|dusk|night] [--dpi D]");
     eprintln!("       recdis-tools pick <folder> --at LAT LON [--scale N] [--meta]");
     eprintln!("       recdis-tools import <library> <exchange-set>...");
+    eprintln!("       recdis-tools --hw-id ID s63-test-set <ENC folder> <out> [--area S W N E]");
     eprintln!("       recdis-tools accuracy <S-64 4.6 accuracy file.txt>...");
     ExitCode::from(2)
 }
@@ -346,6 +352,9 @@ fn main() -> ExitCode {
     }
     if cmd == "import" {
         return import(rest);
+    }
+    if cmd == "s63-test-set" {
+        return s63_test_set::run(rest, protection().hw_id.as_deref());
     }
     if cmd == "accuracy" {
         return accuracy::run(rest);

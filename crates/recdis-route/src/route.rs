@@ -87,7 +87,7 @@ impl Route {
 
     /// Total length of the route, metres.
     pub fn length(&self) -> f64 {
-        self.legs().iter().map(|l| l.inverse.distance).sum()
+        self.legs().iter().fold(0.0, |s, l| s + l.inverse.distance)
     }
 
     /// Where `pos` lies relative to the route: its nearest leg, the
