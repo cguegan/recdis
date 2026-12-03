@@ -1,6 +1,8 @@
-# Own ship leaves Key West by the Main Ship Channel; two AIS targets
-# cross ahead; faults are injected one after another so each alert can be
-# checked. Times are seconds after the start.
+# Own ship leaves Key West by the Main Ship Channel, on the centre line of
+# the dredged channel in NOAA cells US5FL4DR and US5FL4CR (key-west-
+# departure.rtz is the same route, to monitor in the app); two AIS
+# targets cross ahead; faults are injected one after another so each
+# alert can be checked. Times are seconds after the start.
 
 name = "Key West departure"
 start = "2026-06-01T12:00:00Z"
@@ -8,10 +10,11 @@ rate_hz = 1.0
 
 [own_ship]
 route = [
-  [24.5560, -81.8080],
-  [24.5300, -81.8120],
-  [24.4900, -81.8020],
-  [24.4500, -81.7980],
+  [24.5600, -81.8094],
+  [24.5482, -81.81515],
+  [24.5300, -81.8158],
+  [24.5150, -81.8050],
+  [24.4670, -81.8011],
 ]
 speed_kn = 10.0
 depth_m = 12.0

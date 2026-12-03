@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<route xmlns="http://www.cirm.org/RTZ/1/1" version="1.1"><routeInfo routeName="Key West departure"/><waypoints>
+<waypoint id="1" name="HARBOUR"><position lat="24.5600" lon="-81.8094"/></waypoint>
+<waypoint id="2" name="NORTH BEND"><position lat="24.5482" lon="-81.81515"/><leg portsideXTD="0.015" starboardXTD="0.015"/></waypoint>
+<waypoint id="3" name="FORT TAYLOR"><position lat="24.5300" lon="-81.8158"/><leg portsideXTD="0.015" starboardXTD="0.015"/></waypoint>
+<waypoint id="4" name="SOUTH BEND"><position lat="24.5150" lon="-81.8050"/><leg portsideXTD="0.015" starboardXTD="0.015"/></waypoint>
+<waypoint id="5" name="SEA BUOY"><position lat="24.4670" lon="-81.8011"/><leg portsideXTD="0.015" starboardXTD="0.015"/></waypoint>
+</waypoints></route>

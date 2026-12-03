@@ -163,6 +163,15 @@ impl ChartView {
         self.store.clone()
     }
 
+    /// Sets the safety contour (and the safety depth with it), metres.
+    pub fn set_safety(&mut self, metres: f64) {
+        let s = &mut self.settings;
+        s.safety_contour = metres.clamp(0.0, 100.0);
+        s.safety_depth = s.safety_contour;
+        s.deep_contour = s.deep_contour.max(s.safety_contour);
+        s.shallow_contour = s.shallow_contour.min(s.safety_contour);
+    }
+
     /// The safety contour and safety depth, metres.
     pub fn safety(&self) -> (f64, f64) {
         (self.settings.safety_contour, self.settings.safety_depth)

@@ -4,7 +4,8 @@
 //! position and the display scale. The portrayal is the plain Phase 1
 //! portrayal, not S-52: this build is not for navigation.
 //!
-//! Usage: `recdis [folder] [--centre LAT LON --scale N] [--route FILE.rtz]`. Without a folder
+//! Usage: `recdis [folder] [--centre LAT LON --scale N] [--route FILE.rtz]
+//! [--monitor] [--udp PORT | --tcp HOST:PORT] [--follow] [--safety M]`. Without a folder
 //! the app shows its chart library (Charts > Import exchange set, S-63
 //! settings; see the `charts` module). A folder given is an
 //! exchange set (with `CATALOG.031`) or any tree of S-57 cells. Click the
@@ -13,6 +14,7 @@
 mod chart_view;
 mod charts;
 mod format;
+mod navigation;
 mod route_editor;
 
 use std::path::PathBuf;
@@ -21,6 +23,7 @@ use eframe::egui;
 
 use chart_view::ChartView;
 use charts::{Charts, MenuAction};
+use navigation::Navigation;
 use route_editor::RouteEditor;
 
 fn main() -> eframe::Result {
@@ -44,6 +47,17 @@ fn main() -> eframe::Result {
         .position(|a| a == "--route")
         .and_then(|i| args.get(i + 1))
         .map(PathBuf::from);
+    let value = |name: &str| {
+        args.iter()
+            .position(|a| a == name)
+            .and_then(|i| args.get(i + 1))
+            .cloned()
+    };
+    let udp = value("--udp").and_then(|v| v.parse::<u16>().ok());
+    let tcp = value("--tcp");
+    let monitor = args.iter().any(|a| a == "--monitor");
+    let follow = args.iter().any(|a| a == "--follow");
+    let safety = value("--safety").and_then(|v| v.parse::<f64>().ok());
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Recdis")
@@ -60,6 +74,19 @@ fn main() -> eframe::Result {
             let mut app = App::new(view, folder);
             if let Some(r) = &route {
                 app.route.open_path(r);
+                if monitor {
+                    app.nav.monitor(app.route.route().clone());
+                }
+            }
+            if let Some(p) = udp {
+                app.nav.listen_udp(p);
+            }
+            if let Some(a) = &tcp {
+                app.nav.connect_tcp(a);
+            }
+            app.nav.follow = follow;
+            if let Some(s) = safety {
+                app.chart.set_safety(s);
             }
             if let Some((centre, scale)) = start {
                 app.chart.go_to(centre, scale);
@@ -73,6 +100,7 @@ struct App {
     chart: ChartView,
     charts: Charts,
     route: RouteEditor,
+    nav: Navigation,
     /// Whether the chart shows the library (rather than a folder opened
     /// directly), so it reopens when the library changes.
     showing_library: bool,
@@ -84,6 +112,7 @@ impl App {
             chart,
             charts: Charts::new(),
             route: RouteEditor::new(),
+            nav: Navigation::new(),
             showing_library: false,
         };
         if let Some(f) = folder {
@@ -126,12 +155,14 @@ impl eframe::App for App {
                     }
                 }
                 self.route.menu_ui(ui);
+                self.nav.menu_ui(ui);
                 ui.separator();
                 self.chart.settings_ui(ui);
             });
         });
         egui::Panel::bottom("status").show(ui, |ui| {
             ui.horizontal(|ui| {
+                self.nav.status_ui(ui);
                 self.chart.status_ui(ui);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.colored_label(
@@ -141,11 +172,18 @@ impl eframe::App for App {
                 });
             });
         });
+        self.nav.poll(&ctx, &self.chart);
+        self.nav.panel_ui(ui);
         self.route.panel_ui(ui, &self.chart);
+        if let Some(r) = self.route.take_monitor_request() {
+            self.nav.monitor(r);
+        }
+        self.nav.before_chart(&mut self.chart);
         self.route.before_chart(&ctx, &mut self.chart);
         egui::CentralPanel::no_frame().show(ui, |ui| {
             let response = self.chart.show(ui);
             self.route.after_chart(ui, &self.chart, &response);
+            self.nav.after_chart(ui, &self.chart);
         });
         self.chart.pick_ui(&ctx);
         self.charts.windows_ui(&ctx);
